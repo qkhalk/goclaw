@@ -85,6 +85,11 @@ type SubagentTaskStore interface {
 	// Returns nil when the task belongs to another tenant or has no root agent
 	// (legacy orphan rows are not addressable).
 	GetByID(ctx context.Context, taskID uuid.UUID) (*SubagentTaskData, error)
+	// ListDelegationsByChat returns delegation tasks raised in one chat, owned by
+	// the tenant and immutable root-agent UUID. ListByParent and ListBySession
+	// both exclude delegations on purpose — they serve spawn — so this is the
+	// only listing that returns them. Ordered by created_at DESC.
+	ListDelegationsByChat(ctx context.Context, rootAgentID uuid.UUID, chatID string) ([]SubagentTaskData, error)
 
 	// Archive marks at most limit old terminal tasks owned by the tenant and
 	// immutable root-agent UUID as archived. Returns the number of rows affected.

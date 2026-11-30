@@ -153,10 +153,11 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           VERSION: ${{ needs.version.outputs.tag }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           set -e
           CGO_ENABLED=0 go build -tags embedui \
-            -ldflags="-s -w -X github.com/nextlevelbuilder/goclaw/cmd.Version=${VERSION}" \
+            -ldflags="-s -w -X github.com/nextlevelbuilder/goclaw/cmd.Version=${VERSION} -X github.com/nextlevelbuilder/goclaw/cmd.CommitSHA=${COMMIT_SHA}" \
             -o goclaw .
           STAGE="pkg-${{ matrix.goos }}-${{ matrix.goarch }}"
           mkdir -p "$STAGE"

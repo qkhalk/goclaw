@@ -91,8 +91,8 @@ func (h *SkillsHandler) handleMarketInstall(w http.ResponseWriter, r *http.Reque
 
 	var req struct {
 		Slugs         []string `json:"slugs"`
-		GrantAgentIDs []string `json:"grantAgentIds"`      // camelCase (desktop convention)
-		GrantAgents   []string `json:"grant_agent_ids"`    // snake_case alias
+		GrantAgentIDs []string `json:"grantAgentIds"`   // camelCase (desktop convention)
+		GrantAgents   []string `json:"grant_agent_ids"` // snake_case alias
 	}
 	if !bindJSON(w, r, locale, &req) {
 		return

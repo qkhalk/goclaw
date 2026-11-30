@@ -20,12 +20,12 @@ import (
 
 // ChatCompletionsHandler handles POST /v1/chat/completions (OpenAI-compatible).
 type ChatCompletionsHandler struct {
-	agents       *agent.Router
-	sessions     store.SessionStore
-	isManaged    bool
-	rateLimiter  func(string) bool      // rate limit check: key → allowed (nil = no limit)
-	policyStore  store.AgentPolicies     // optional: tenant suspension + session cap (Phase 4)
-	postTurn     tools.PostTurnProcessor
+	agents      *agent.Router
+	sessions    store.SessionStore
+	isManaged   bool
+	rateLimiter func(string) bool   // rate limit check: key → allowed (nil = no limit)
+	policyStore store.AgentPolicies // optional: tenant suspension + session cap (Phase 4)
+	postTurn    tools.PostTurnProcessor
 }
 
 // SetPostTurnProcessor sets the post-turn processor for team task dispatch.

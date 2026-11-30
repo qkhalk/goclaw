@@ -14,9 +14,13 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-// SchemaVersion is the current SQLite schema version.
-// Bump this when adding new migration steps below.
-const SchemaVersion = 90
+// SchemaVersion is the upstream SQLite schema version: the last version in the
+// shared migrations map. Bump it when upstream adds a patch.
+const SchemaVersion = 60
+
+// ForkSchemaVersion is the fork SQLite schema version: the last version in
+// forkMigrations. Bump it when adding a fork-owned patch.
+const ForkSchemaVersion = 30
 
 // migrations maps version → SQL to apply when upgrading FROM that version.
 // schema.sql always represents the LATEST full schema (for fresh DBs).
@@ -95,413 +99,24 @@ BEGIN
 END;`
 
 var migrations = map[int]string{
-	// Version 65 → 66: persistent command-execution approval queue (Phase 1 W1;
-	// PG 000103). One row per pending/resolved approval request; payload is
-	// canonical JSON text. status: pending | approved | denied | expired.
-	65: `CREATE TABLE IF NOT EXISTS approval_requests (
-		id              TEXT NOT NULL PRIMARY KEY,
-		tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		agent_id        TEXT REFERENCES agents(id) ON DELETE SET NULL,
-		requester_id    TEXT,
-		requester_type  TEXT,
-		action_type     TEXT NOT NULL,
-		payload         TEXT NOT NULL DEFAULT '{}',
-		command         TEXT,
-		status          TEXT NOT NULL,
-		decision        TEXT,
-		decided_by      TEXT,
-		allow_once      INTEGER,
-		allow_always    INTEGER,
-		created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		decided_at      TEXT,
-		expired_at      TEXT,
-		timeout_seconds INTEGER NOT NULL DEFAULT 120
-	);
-	CREATE INDEX IF NOT EXISTS idx_approval_requests_tenant_status
-		ON approval_requests(tenant_id, status);
-	CREATE INDEX IF NOT EXISTS idx_approval_requests_agent
-		ON approval_requests(agent_id);`,
-	// Version 66 → 67: usage cap + pricing tables (PG 000070–000072, 000104).
-	66: usageCapTablesMigration,
-	// Version 67 → 68: skill review/curation lifecycle (PG 000105). skills.status
-	// gains a review state machine (draft/pending_review/approved/published/
-	// rejected/suspended) plus reviewer bookkeeping columns. Legacy 'active' rows
-	// become 'published' so existing skills stay discoverable; discovery index
-	// targets 'published'. reviewer fields are TEXT (SQLite lacks UUID/BYTEA).
-	67: `ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS reviewed_by TEXT;
-		ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS reviewed_at TEXT;
-		ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS review_note TEXT;
-		UPDATE skills SET status = 'published' WHERE status = 'active';
-		DROP INDEX IF EXISTS idx_skills_visibility;
-		CREATE INDEX idx_skills_visibility ON skills(visibility) WHERE status = 'published';
-		CREATE INDEX IF NOT EXISTS idx_skills_review_queue
-			ON skills(tenant_id, status)
-			WHERE status IN ('pending_review', 'approved', 'rejected', 'suspended', 'draft');`,
-	// Version 68 → 69: publisher trust anchors + signed package columns
-	// (PG 000106). publisher_keys is the trust anchor for skill signing — a
-	// manifest signed with ed25519 must match a registered public_key
-	// (fingerprint = hex(sha256(public_key)) computed in Go). SQLite stores keys
-	// as TEXT (no BYTEA). skills gains signature/publisher_id/signed_at columns.
-	68: `CREATE TABLE IF NOT EXISTS publisher_keys (
-		id             TEXT NOT NULL PRIMARY KEY,
-		publisher_id   TEXT NOT NULL,
-		publisher_type TEXT NOT NULL DEFAULT 'tenant',
-		public_key     TEXT NOT NULL,
-		fingerprint    TEXT NOT NULL UNIQUE,
-		status         TEXT NOT NULL DEFAULT 'active',
-		created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_publisher_keys_publisher
-		ON publisher_keys(publisher_id, status);
-	ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS signature TEXT;
-	ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS publisher_id TEXT;
-	ALTER TABLE skills
-		ADD COLUMN IF NOT EXISTS signed_at TEXT;`,
-	// Version 69 → 70: tenant policies (PG 000107). One typed config row per
-	// tenant: quota (JSON text), allowed_providers/allowed_models (JSON array
-	// text), max_agents/max_sessions/max_teams caps, and status
-	// ('active'|'suspended'). Mirrors tenants.settings but typed.
-	69: `CREATE TABLE IF NOT EXISTS tenant_policies (
-		id                 TEXT NOT NULL PRIMARY KEY,
-		tenant_id          TEXT NOT NULL UNIQUE REFERENCES tenants(id) ON DELETE CASCADE,
-		quota              TEXT NOT NULL DEFAULT '{}',
-		allowed_providers  TEXT NOT NULL DEFAULT '[]',
-		allowed_models     TEXT NOT NULL DEFAULT '[]',
-		max_agents         INT,
-		max_sessions       INT,
-		max_teams          INT,
-		status             TEXT NOT NULL DEFAULT 'active',
-		updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_tenant_policies_tenant
-		ON tenant_policies(tenant_id);`,
-	// Version 70 → 71: per-tenant custom roles + role_permissions + member
-	// assignments (PG 000108). Builtin roles resolve to existing tiers; custom
-	// roles add resource:action=effect overrides on top. deny wins over allow.
-	70: `CREATE TABLE IF NOT EXISTS roles (
-		id          TEXT NOT NULL PRIMARY KEY,
-		tenant_id   TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		name        TEXT NOT NULL,
-		description TEXT,
-		builtin     BOOLEAN NOT NULL DEFAULT 0,
-		created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		UNIQUE (tenant_id, name)
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_tenant_name
-		ON roles(tenant_id, name);
-	CREATE TABLE IF NOT EXISTS role_permissions (
-		id         TEXT NOT NULL PRIMARY KEY,
-		role_id    TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-		permission TEXT NOT NULL,
-		effect     TEXT NOT NULL DEFAULT 'allow',
-		UNIQUE (role_id, permission)
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_role_permissions_role_perm
-		ON role_permissions(role_id, permission);
-	CREATE TABLE IF NOT EXISTS member_role_assignments (
-		id         TEXT NOT NULL PRIMARY KEY,
-		tenant_id  TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		user_id    VARCHAR(255) NOT NULL,
-		role_id    TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		UNIQUE (tenant_id, user_id, role_id)
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_member_role_assignments_unique
-		ON member_role_assignments(tenant_id, user_id, role_id);
-	CREATE INDEX IF NOT EXISTS idx_member_role_assignments_role
-		ON member_role_assignments(role_id);`,
-	// Version 70 → 71: device connectivity node leases (PG 000109). Separates
-	// identity/auth/connection/lease (Paseo plan Phase 1): WS close marks the
-	// lease reconnecting, never a logout. TTL 60s, heartbeat 15s.
-	71: `CREATE TABLE IF NOT EXISTS node_leases (
-		id            TEXT NOT NULL PRIMARY KEY,
-		node_id       TEXT NOT NULL UNIQUE,
-		client_id     TEXT NOT NULL DEFAULT '',
-		user_id       VARCHAR(255) NOT NULL,
-		tenant_id     TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-		resume_token  TEXT NOT NULL UNIQUE,
-		session_epoch INTEGER NOT NULL DEFAULT 1,
-		status        TEXT NOT NULL DEFAULT 'online'
-		              CHECK (status IN ('online','reconnecting','offline_grace','expired')),
-		issued_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		last_seen_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		expires_at    TEXT NOT NULL
-	);
-	CREATE INDEX IF NOT EXISTS idx_node_leases_expires_at ON node_leases(expires_at);
-	CREATE INDEX IF NOT EXISTS idx_node_leases_tenant_user ON node_leases(tenant_id, user_id);`,
-	// Version 71 → 72: sandboxed workspaces (Paseo plan Phase 2; PG 000110).
-	// A workspace is a named sandboxed root directory owned by a user within a
-	// tenant scope, optionally bound to a git repository/branch and/or a linked
-	// git worktree checkout. tenant_id NULL = master/global scope; status is
-	// 'active' (default) or 'archived'.
-	72: `CREATE TABLE IF NOT EXISTS workspaces (
-		id            TEXT NOT NULL PRIMARY KEY,
-		tenant_id     TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-		owner_id      VARCHAR(255) NOT NULL,
-		name          TEXT NOT NULL,
-		root_path     TEXT NOT NULL,
-		description   TEXT,
-		status        TEXT NOT NULL DEFAULT 'active'
-		              CHECK (status IN ('active','archived')),
-		repo_url      TEXT,
-		branch        TEXT,
-		worktree_path TEXT,
-		created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_workspaces_tenant_owner_name ON workspaces (
-		COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'),
-		owner_id, name
-	);
-	CREATE INDEX IF NOT EXISTS idx_workspaces_tenant_owner_status
-		ON workspaces(tenant_id, owner_id, status);
-	CREATE INDEX IF NOT EXISTS idx_workspaces_updated ON workspaces(updated_at DESC);`,
-	// Version 72 → 73: agent jobs + task graph (Paseo plan Phase 2; PG
-	// 000111). agent_jobs persists the restart-surviving subset of execution
-	// lifecycle; task_graph holds the hierarchical task tree with JSON-array
-	// dependencies per workspace.
-	73: `CREATE TABLE IF NOT EXISTS agent_jobs (
-		id           TEXT PRIMARY KEY,
-		tenant_id    TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-		workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,
-		session_key  TEXT NOT NULL DEFAULT '',
-		agent_id     TEXT,
-		kind         TEXT NOT NULL
-		             CHECK (kind IN ('run','delegation','consolidation')),
-		status       TEXT NOT NULL DEFAULT 'queued'
-		             CHECK (status IN ('queued','starting','running','waiting_input',
-		                               'waiting_approval','paused','completed',
-		                               'failed','cancelled')),
-		priority     INTEGER NOT NULL DEFAULT 0,
-		title        TEXT NOT NULL DEFAULT '',
-		result_ref   TEXT,
-		error        TEXT,
-		started_at   TEXT,
-		completed_at TEXT,
-		created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_agent_jobs_tenant_ws_status
-		ON agent_jobs (tenant_id, workspace_id, status);
-	CREATE INDEX IF NOT EXISTS idx_agent_jobs_session
-		ON agent_jobs (session_key) WHERE session_key <> '';
-	CREATE INDEX IF NOT EXISTS idx_agent_jobs_active
-		ON agent_jobs (priority DESC, created_at DESC)
-		WHERE status NOT IN ('completed','failed','cancelled');
-
-	CREATE TABLE IF NOT EXISTS task_graph (
-		id             TEXT PRIMARY KEY,
-		tenant_id      TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-		workspace_id   TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
-		parent_id      TEXT REFERENCES task_graph(id) ON DELETE CASCADE,
-		owner_agent_id TEXT,
-		session_key    TEXT,
-		title          TEXT NOT NULL,
-		status         TEXT NOT NULL DEFAULT 'pending'
-		               CHECK (status IN ('pending','running','blocked','done',
-		                                 'failed','cancelled')),
-		priority       INTEGER NOT NULL DEFAULT 0,
-		depends_on     TEXT NOT NULL DEFAULT '[]',
-		result_ref     TEXT,
-		created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_task_graph_tenant_ws
-		ON task_graph (tenant_id, workspace_id);
-	CREATE INDEX IF NOT EXISTS idx_task_graph_parent ON task_graph (parent_id);
-	CREATE INDEX IF NOT EXISTS idx_task_graph_updated ON task_graph (updated_at DESC);`,
-	// Version 73 → 74: memories fabric (Paseo plan Phase 5; PG 000112).
-	// Scoped semantic memory records with provenance, confidence/authority,
-	// and a supersede/conflict model — distinct from file-based
-	// memory_documents/chunks and episodic summaries.
-	74: `CREATE TABLE IF NOT EXISTS memories (
-		id                TEXT PRIMARY KEY,
-		tenant_id         TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-		user_id           VARCHAR(255),
-		agent_id          TEXT,
-		workspace_id      TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
-		session_key       TEXT,
-		scope             TEXT NOT NULL
-		                  CHECK (scope IN ('global','user','agent','workspace',
-		                                   'project','session','thread')),
-		kind              TEXT NOT NULL
-		                  CHECK (kind IN ('fact','preference','decision',
-		                                  'instruction','constraint',
-		                                  'project_context','task_state',
-		                                  'conversation_summary','observation')),
-		content           TEXT NOT NULL,
-		source_type       TEXT NOT NULL DEFAULT 'manual'
-		                  CHECK (source_type IN ('session','manual',
-		                                         'consolidation','import')),
-		source_ref        TEXT,
-		confidence        REAL NOT NULL DEFAULT 0.8
-		                  CHECK (confidence >= 0 AND confidence <= 1),
-		authority         REAL NOT NULL DEFAULT 0.5
-		                  CHECK (authority >= 0 AND authority <= 1),
-		status            TEXT NOT NULL DEFAULT 'active'
-		                  CHECK (status IN ('active','superseded','archived')),
-		supersedes_id     TEXT REFERENCES memories(id) ON DELETE SET NULL,
-		contradicts_id    TEXT REFERENCES memories(id) ON DELETE SET NULL,
-		content_hash      TEXT,
-		embedding_version TEXT,
-		created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_memories_scope_tuple
-		ON memories (tenant_id, user_id, agent_id, workspace_id, scope);
-	CREATE INDEX IF NOT EXISTS idx_memories_status_active
-		ON memories (status) WHERE status = 'active';
-	CREATE INDEX IF NOT EXISTS idx_memories_content_hash
-		ON memories (content_hash) WHERE content_hash IS NOT NULL;
-	CREATE INDEX IF NOT EXISTS idx_memories_supersedes
-		ON memories (supersedes_id) WHERE supersedes_id IS NOT NULL;
-	CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories (updated_at DESC);`,
-	// Version 74 → 75: web terminal session metadata (Paseo plan Phase 4 /
-	// §25; PG 000113). One row per terminal tab; only metadata + lifecycle
-	// is durable, raw PTY output never lands here.
-	75: `CREATE TABLE IF NOT EXISTS terminal_sessions (
-	id           TEXT PRIMARY KEY,
-	tenant_id    TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-	user_id      VARCHAR(255) NOT NULL,
-	workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
-	cwd          TEXT NOT NULL DEFAULT '',
-	shell        TEXT NOT NULL DEFAULT '',
-	status       TEXT NOT NULL DEFAULT 'running'
-	             CHECK (status IN ('running','exited','closed')),
-	exit_code    INT,
-	created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE INDEX IF NOT EXISTS idx_terminal_sessions_tenant_user
-	ON terminal_sessions (tenant_id, user_id, status);
-CREATE INDEX IF NOT EXISTS idx_terminal_sessions_workspace
-	ON terminal_sessions (workspace_id);
-CREATE INDEX IF NOT EXISTS idx_terminal_sessions_updated
-	ON terminal_sessions (updated_at DESC);`,
-	// Version 63 → 64: append-only checkpoint-snapshot history for durable agent
-	// runs. One row per versioned pipeline checkpoint so a paused run can be
-	// replayed ("time travel") from any earlier snapshot seq; the store layer
-	// treats snapshot as opaque JSON text.
-	63: `CREATE TABLE IF NOT EXISTS run_checkpoint_snapshots (
-		id         TEXT NOT NULL PRIMARY KEY,
-		tenant_id  TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		run_id     TEXT NOT NULL,
-		seq        INT NOT NULL,
-		snapshot   TEXT NOT NULL DEFAULT '{}',
-		status     VARCHAR(40) NOT NULL DEFAULT 'paused',
-		iteration  INT NOT NULL DEFAULT 0,
-		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_run_checkpoint_snapshots_tenant_run_seq
-		ON run_checkpoint_snapshots(tenant_id, run_id, seq DESC);
-	CREATE INDEX IF NOT EXISTS idx_run_checkpoint_snapshots_tenant_created
-		ON run_checkpoint_snapshots(tenant_id, created_at DESC);`,
-	// Version 64 → 65: durable missions (Mission Mode). A mission is a named
-	// objective with goals, milestones, and acceptance criteria, tied to an
-	// owning agent and a session; checkpoint_seq links to the latest durable run
-	// checkpoint snapshot seq so a paused mission can resume from where it left
-	// off.
-	64: `CREATE TABLE IF NOT EXISTS missions (
-		id            TEXT NOT NULL PRIMARY KEY,
-		tenant_id     TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		name          TEXT NOT NULL,
-		goals         TEXT NOT NULL DEFAULT '[]',
-		milestones    TEXT NOT NULL DEFAULT '[]',
-		acceptance    TEXT NOT NULL DEFAULT '[]',
-		status        VARCHAR(40) NOT NULL DEFAULT 'active',
-		agent_id      TEXT REFERENCES agents(id) ON DELETE SET NULL,
-		session_key   TEXT NOT NULL DEFAULT '',
-		checkpoint_seq INT NOT NULL DEFAULT 0,
-		metadata      TEXT NOT NULL DEFAULT '{}',
-		created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_missions_tenant_created
-		ON missions(tenant_id, created_at DESC);
-	CREATE INDEX IF NOT EXISTS idx_missions_tenant_status
-		ON missions(tenant_id, status);`,
-	// Version 61 → 62: first-class persisted agent artifacts (plan, patch, code,
-	// report, review, research, architecture, ADR, test report, deployment plan).
-	// One row per version; parent_id self-FK links a revision to its predecessor.
-	// Content stored inline with a SHA-256 checksum for integrity verification.
-	61: `CREATE TABLE IF NOT EXISTS artifacts (
-		id           TEXT NOT NULL PRIMARY KEY,
-		tenant_id    TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		run_id       TEXT,
-		version      INT NOT NULL DEFAULT 1,
-		author_agent TEXT,
-		type         VARCHAR(40) NOT NULL,
-		status       VARCHAR(40) NOT NULL DEFAULT 'draft',
-		checksum     TEXT,
-		parent_id    TEXT REFERENCES artifacts(id) ON DELETE SET NULL,
-		title        TEXT,
-		content      TEXT NOT NULL DEFAULT '',
-		created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_artifacts_tenant_created ON artifacts(tenant_id, created_at DESC);
-	CREATE INDEX IF NOT EXISTS idx_artifacts_run ON artifacts(run_id);
-	CREATE INDEX IF NOT EXISTS idx_artifacts_tenant_parent ON artifacts(tenant_id, parent_id);`,
-	// Version 62 → 63: durable multi-agent records (handoff/jury/competition/
-	// negotiation payloads). One row per collaboration event; body stored as TEXT.
-	62: `CREATE TABLE IF NOT EXISTS multi_agent_records (
-		id           TEXT NOT NULL PRIMARY KEY,
-		tenant_id    TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		run_id       TEXT,
-		kind         VARCHAR(40) NOT NULL,
-		body         TEXT NOT NULL DEFAULT '{}',
-		status       VARCHAR(40) NOT NULL DEFAULT 'draft',
-		created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	);
-	CREATE INDEX IF NOT EXISTS idx_multi_agent_records_tenant_created ON multi_agent_records(tenant_id, created_at DESC);
-	CREATE INDEX IF NOT EXISTS idx_multi_agent_records_run ON multi_agent_records(run_id);
-	CREATE INDEX IF NOT EXISTS idx_multi_agent_records_tenant_kind ON multi_agent_records(tenant_id, kind);`,
-	// Version 59 → 60: durable agent run records (run-state machine backing).
-	59: `CREATE TABLE IF NOT EXISTS agent_runs (
-		id           TEXT NOT NULL PRIMARY KEY,
-		tenant_id    TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-		run_id       TEXT NOT NULL,
-		session_key  TEXT NOT NULL,
-		agent_id     TEXT REFERENCES agents(id) ON DELETE SET NULL,
-		user_id      TEXT,
-		channel      TEXT,
-		chat_id      TEXT,
-		status       TEXT NOT NULL DEFAULT 'pending',
-		attempt      INT NOT NULL DEFAULT 1,
-		checkpoint   TEXT,
-		heartbeat_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		started_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		completed_at TEXT,
-		error        TEXT,
-		metadata     TEXT NOT NULL DEFAULT '{}',
-		updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-		UNIQUE (tenant_id, run_id)
-	);
-	CREATE INDEX IF NOT EXISTS idx_agent_runs_tenant_status ON agent_runs (tenant_id, status);
-	CREATE INDEX IF NOT EXISTS idx_agent_runs_session ON agent_runs (tenant_id, session_key, created_at DESC);`,
-	// Version 60 → 61: keep an append-only copy of group capture. Pending rows are
+	// Version 59 → 60: keep an append-only copy of group capture. Pending rows are
 	// deleted when the buffer is handed to the agent and when compaction replaces
 	// them with a summary; before this table those deletes destroyed the only copy.
-	60: `CREATE TABLE IF NOT EXISTS channel_message_archive (
-	id                 TEXT NOT NULL PRIMARY KEY,
-	channel_name       VARCHAR(100) NOT NULL,
-	history_key        VARCHAR(200) NOT NULL,
-	parent_history_key VARCHAR(200) NOT NULL DEFAULT '',
-	sender             VARCHAR(255) NOT NULL,
-	sender_id          VARCHAR(255) NOT NULL DEFAULT '',
-	body               TEXT NOT NULL,
-	platform_msg_id    VARCHAR(100) NOT NULL DEFAULT '',
-	is_summary         BOOLEAN NOT NULL DEFAULT 0,
-	tenant_id          TEXT NOT NULL REFERENCES tenants(id),
-	created_at         TEXT NOT NULL,
-	updated_at         TEXT NOT NULL,
-	archived_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	archive_reason     VARCHAR(20) NOT NULL
+	59: `CREATE TABLE IF NOT EXISTS channel_message_archive (
+    id                 TEXT NOT NULL PRIMARY KEY,
+    channel_name       VARCHAR(100) NOT NULL,
+    history_key        VARCHAR(200) NOT NULL,
+    parent_history_key VARCHAR(200) NOT NULL DEFAULT '',
+    sender             VARCHAR(255) NOT NULL,
+    sender_id          VARCHAR(255) NOT NULL DEFAULT '',
+    body               TEXT NOT NULL,
+    platform_msg_id    VARCHAR(100) NOT NULL DEFAULT '',
+    is_summary         BOOLEAN NOT NULL DEFAULT 0,
+    tenant_id          TEXT NOT NULL REFERENCES tenants(id),
+    created_at         TEXT NOT NULL,
+    updated_at         TEXT NOT NULL,
+    archived_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    archive_reason     VARCHAR(20) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_channel_message_archive_lookup ON channel_message_archive(tenant_id, channel_name, history_key, created_at);
 CREATE INDEX IF NOT EXISTS idx_channel_message_archive_archived_at ON channel_message_archive(tenant_id, archived_at);`,
@@ -1437,253 +1052,6 @@ UPDATE mcp_servers
                    SELECT a.tenant_id FROM agents a WHERE a.id = channel_instances.agent_id
                )
         );`,
-	// 76 → 77: partial index for the webhook reclaim sweep (ReclaimStale
-	// filters running rows by last_heartbeat_at). Mirrors PG migration
-	// 000085. CREATE INDEX IF NOT EXISTS is idempotent.
-	76: `CREATE INDEX IF NOT EXISTS idx_webhook_calls_running_heartbeat
-        ON webhook_calls (status, last_heartbeat_at)
-        WHERE status = 'running';`,
-	// 77 → 78: node runtime registry (inheritance plan Phase 2; PG 000114).
-	// One row per registered compute node daemon. trust: pending (default,
-	// nothing executes) | trusted | revoked (terminal).
-	77: `CREATE TABLE IF NOT EXISTS nodes (
-    id            TEXT PRIMARY KEY,
-    tenant_id     TEXT REFERENCES tenants(id) ON DELETE CASCADE,
-    name          VARCHAR(255) NOT NULL,
-    node_key_hash TEXT NOT NULL UNIQUE,
-    platform      TEXT NOT NULL DEFAULT '',
-    capabilities  TEXT NOT NULL DEFAULT '[]',
-    trust         TEXT NOT NULL DEFAULT 'pending'
-                  CHECK (trust IN ('pending','trusted','revoked')),
-    last_seen_at  TEXT,
-    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    revoked_at    TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_nodes_tenant_trust
-    ON nodes (tenant_id, trust);
-CREATE INDEX IF NOT EXISTS idx_nodes_tenant_created
-    ON nodes (tenant_id, created_at DESC);`,
-	// 78 → 79: Approval Engine v2 — policy scopes + expiry. Mirrors PG
-	// migration 000115: session_key scopes allow-for-session grants,
-	// args_digest keys allow-once grants for retried calls, grant_expires_at
-	// bounds a granted scope's lifetime.
-	78: `ALTER TABLE approval_requests ADD COLUMN session_key TEXT NOT NULL DEFAULT '';
-ALTER TABLE approval_requests ADD COLUMN args_digest TEXT NOT NULL DEFAULT '';
-ALTER TABLE approval_requests ADD COLUMN grant_expires_at TEXT;`,
-	// 79 → 80: Approval Engine v2 — hook_executions.decision vocabulary gains
-	// 'ask' (and reserved 'defer'). Mirrors PG migration 000116. SQLite cannot
-	// alter a CHECK constraint, so rebuild the table (leaf audit table: no
-	// inbound FKs). Indexes are dropped first — they follow the renamed table
-	// and would collide with the recreated names.
-	79: `DROP INDEX IF EXISTS uq_hook_executions_dedup;
-DROP INDEX IF EXISTS idx_hook_executions_session;
-ALTER TABLE hook_executions RENAME TO hook_executions_old_ask;
-CREATE TABLE hook_executions (
-    id           TEXT NOT NULL PRIMARY KEY,
-    hook_id      TEXT REFERENCES hooks(id) ON DELETE SET NULL,
-    session_id   TEXT,
-    event        TEXT NOT NULL,
-    input_hash   TEXT,
-    decision     TEXT NOT NULL CHECK (decision IN ('allow', 'block', 'error', 'timeout', 'ask', 'defer')),
-    duration_ms  INTEGER NOT NULL DEFAULT 0,
-    retry        INTEGER NOT NULL DEFAULT 0,
-    dedup_key    TEXT,
-    error        TEXT,
-    error_detail BLOB,
-    metadata     TEXT NOT NULL DEFAULT '{}',
-    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-INSERT INTO hook_executions (id, hook_id, session_id, event, input_hash, decision, duration_ms, retry, dedup_key, error, error_detail, metadata, created_at)
-SELECT id, hook_id, session_id, event, input_hash, decision, duration_ms, retry, dedup_key, error, error_detail, metadata, created_at FROM hook_executions_old_ask;
-DROP TABLE hook_executions_old_ask;
-CREATE INDEX IF NOT EXISTS idx_hook_executions_session
-    ON hook_executions (session_id, created_at);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_hook_executions_dedup
-    ON hook_executions (dedup_key)
-    WHERE dedup_key IS NOT NULL;`,
-
-	// Version 80 → 81: tenant-scoped inbound routing rules (inheritance
-	// plan Phase 4; PG 000117). Evaluated between config-binding peer
-	// matches and channel matches; lowest priority number wins. match_config
-	// TEXT holds camelCase JSON (WS wire shape); column avoids the reserved
-	// keyword `match`. Key is the SOURCE version: applied when upgrading
-	// from 80 to reach SchemaVersion 81.
-	80: `CREATE TABLE IF NOT EXISTS routing_rules (
-	id              TEXT PRIMARY KEY,
-	tenant_id       TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	priority        INT NOT NULL DEFAULT 100,
-	match_config    TEXT NOT NULL DEFAULT '{}',
-	target_agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
-	enabled         INT NOT NULL DEFAULT 1,
-	created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE INDEX IF NOT EXISTS idx_routing_rules_eval
-	ON routing_rules (tenant_id, enabled, priority, created_at);`,
-
-	// Version 81 → 82: per-user OAuth cloud accounts (PG 000118). Token columns
-	// hold AES-256-GCM ciphertext produced by the store layer ("aes-gcm:"
-	// prefix). Key is the SOURCE version: applied when upgrading from 81 to
-	// reach SchemaVersion 82.
-	81: `CREATE TABLE IF NOT EXISTS cloud_accounts (
-	id               TEXT NOT NULL PRIMARY KEY,
-	tenant_id        TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	user_id          TEXT NOT NULL,
-	provider         TEXT NOT NULL,
-	email            TEXT NOT NULL,
-	display_name     TEXT NOT NULL DEFAULT '',
-	scopes           TEXT NOT NULL DEFAULT '[]',
-	access_token     TEXT NOT NULL,
-	refresh_token    TEXT NOT NULL DEFAULT '',
-	token_expires_at TEXT,
-	status           TEXT NOT NULL DEFAULT 'active',
-	status_message   TEXT NOT NULL DEFAULT '',
-	settings         TEXT NOT NULL DEFAULT '{}',
-	created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE UNIQUE INDEX IF NOT EXISTS cloud_accounts_uq
-	ON cloud_accounts (tenant_id, user_id, provider, email);
-CREATE INDEX IF NOT EXISTS idx_cloud_accounts_lookup
-	ON cloud_accounts (tenant_id, user_id, provider);`,
-	// Version 82 → 83: cloud account sharing + per-scope bindings (PG 000120).
-	82: `ALTER TABLE cloud_accounts ADD COLUMN shared INTEGER NOT NULL DEFAULT 0;
-CREATE TABLE IF NOT EXISTS cloud_account_bindings (
-	id          TEXT NOT NULL PRIMARY KEY,
-	tenant_id   TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	scope_type  TEXT NOT NULL CHECK (scope_type IN ('tenant', 'user', 'group')),
-	scope_key   TEXT NOT NULL DEFAULT '',
-	provider    TEXT NOT NULL,
-	account_id  TEXT NOT NULL REFERENCES cloud_accounts(id) ON DELETE CASCADE,
-	created_by  TEXT NOT NULL DEFAULT '',
-	created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	CHECK ((scope_type = 'tenant' AND scope_key = '') OR (scope_type <> 'tenant' AND scope_key <> ''))
-);
-CREATE UNIQUE INDEX IF NOT EXISTS cloud_account_bindings_uq
-	ON cloud_account_bindings (tenant_id, scope_type, scope_key, provider);
-CREATE INDEX IF NOT EXISTS cloud_account_bindings_lookup
-	ON cloud_account_bindings (tenant_id, scope_type);`,
-
-	// Version 83 → 84: cloud binding rules gain enabled + priority (PG 000121).
-	// enabled keeps a rule configured without it affecting account resolution;
-	// priority breaks ties between rules of the same scope tier (lower wins).
-	// Legacy rows upgrade to enabled with the default priority so behavior is
-	// unchanged. Key is the SOURCE version: applied when upgrading from 83 to
-	// reach SchemaVersion 84.
-	83: `ALTER TABLE cloud_account_bindings ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;
-ALTER TABLE cloud_account_bindings ADD COLUMN priority INTEGER NOT NULL DEFAULT 100;
-CREATE INDEX IF NOT EXISTS cloud_account_bindings_resolve
-	ON cloud_account_bindings (tenant_id, enabled, priority);`,
-
-	// Version 84 → 85: cloud sync pairs (PG 000122) — one-way additive mirror
-	// folder sync between two connected accounts, executed by the SyncService
-	// worker in internal/cloud. interval_minutes = 0 means manual-only.
-	// Key is the SOURCE version: applied when upgrading from 84 to reach
-	// SchemaVersion 85.
-	84: `CREATE TABLE IF NOT EXISTS cloud_sync_pairs (
-	id                 TEXT NOT NULL PRIMARY KEY,
-	tenant_id          TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	source_account_id  TEXT NOT NULL REFERENCES cloud_accounts(id) ON DELETE CASCADE,
-	source_path        TEXT NOT NULL DEFAULT '/',
-	target_account_id  TEXT NOT NULL REFERENCES cloud_accounts(id) ON DELETE CASCADE,
-	target_path        TEXT NOT NULL DEFAULT '/',
-	interval_minutes   INTEGER NOT NULL DEFAULT 0,
-	enabled            INTEGER NOT NULL DEFAULT 1,
-	last_run_at        TEXT,
-	last_status        TEXT,
-	last_error         TEXT,
-	created_by         TEXT NOT NULL DEFAULT '',
-	created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE INDEX IF NOT EXISTS idx_cloud_sync_pairs_tenant
-	ON cloud_sync_pairs (tenant_id);`,
-
-	// Version 85 → 86: cloud starred items (PG 000123) — per-user bookmarks of
-	// remote files/folders. Providers do not expose star metadata through the
-	// rclone rc API, so GoClaw stores it locally. Unique per
-	// (tenant, user, account, path). Key is the SOURCE version: applied when
-	// upgrading from 85 to reach SchemaVersion 86.
-	85: `CREATE TABLE IF NOT EXISTS cloud_starred (
-	id         TEXT NOT NULL PRIMARY KEY,
-	tenant_id  TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	user_id    TEXT NOT NULL,
-	account_id TEXT NOT NULL REFERENCES cloud_accounts(id) ON DELETE CASCADE,
-	path       TEXT NOT NULL,
-	name       TEXT NOT NULL,
-	is_dir     INTEGER NOT NULL DEFAULT 0,
-	starred_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_cloud_starred_path
-	ON cloud_starred (tenant_id, user_id, account_id, path);
-	CREATE INDEX IF NOT EXISTS idx_cloud_starred_user
-		ON cloud_starred (tenant_id, user_id, starred_at DESC);`,
-
-	// Version 86 → 87: video render jobs (PG 000125) — storyboard-to-MP4
-	// render requests processed by the videoworker sidecar. tenant_id is TEXT
-	// for SQLite (no native UUID); all other columns match the PG shape.
-	86: `CREATE TABLE IF NOT EXISTS video_render_jobs (
-	id                TEXT NOT NULL PRIMARY KEY,
-	tenant_id         TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	user_id           TEXT NOT NULL DEFAULT '',
-	agent_id          TEXT NOT NULL DEFAULT '',
-	session_key       TEXT NOT NULL DEFAULT '',
-	status            TEXT NOT NULL DEFAULT 'queued',
-	engine            TEXT NOT NULL DEFAULT 'ffmpeg',
-	storyboard_json   TEXT NOT NULL,
-	output_path       TEXT NOT NULL DEFAULT '',
-	output_size_bytes INTEGER NOT NULL DEFAULT 0,
-	error             TEXT NOT NULL DEFAULT '',
-	created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	started_at        TEXT,
-	finished_at       TEXT,
-	expires_at        TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_video_jobs_tenant_created
-	ON video_render_jobs (tenant_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_video_jobs_status
-	ON video_render_jobs (status);
-CREATE INDEX IF NOT EXISTS idx_video_jobs_expires
-	ON video_render_jobs (expires_at);`,
-
-	// Version 87 → 88: per-account agent permission level (PG 000126) —
-	// gates what agents may do through the cloud_*/mail_* tools. Legacy rows
-	// default to 'read' (the pre-column behavior).
-	87: `ALTER TABLE cloud_accounts ADD COLUMN agent_access TEXT NOT NULL DEFAULT 'read';`,
-
-	// Version 88 → 89: MCP installed packages (PG 000127) — tool servers
-	// installed from git by the Tool Store installer. (tenant_id, name)
-	// unique; name matches mcp_servers.name for uninstall joins.
-	88: `CREATE TABLE IF NOT EXISTS mcp_installed_packages (
-	id          TEXT NOT NULL PRIMARY KEY,
-	tenant_id   TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-	name        TEXT NOT NULL,
-	display_name TEXT NOT NULL DEFAULT '',
-	source      TEXT NOT NULL DEFAULT 'catalog',
-	repo        TEXT NOT NULL,
-	ref         TEXT NOT NULL,
-	commit_sha  TEXT NOT NULL DEFAULT '',
-	runtime     TEXT NOT NULL,
-	entry       TEXT NOT NULL,
-	install_dir TEXT NOT NULL,
-	status      TEXT NOT NULL DEFAULT 'installing',
-	error       TEXT,
-	tool_count  INTEGER NOT NULL DEFAULT 0,
-	created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	UNIQUE (tenant_id, name)
-);
-CREATE INDEX IF NOT EXISTS idx_mcp_installed_packages_tenant
-	ON mcp_installed_packages (tenant_id);`,
-
-	// Version 89 → 90: session archive (platform expansion Phase 8; PG 000128).
-	// Soft-hide marker for finished chats: default session listings filter
-	// `archived_at IS NULL`; messages/metadata stay untouched. Key is the
-	// SOURCE version: applied when upgrading from 89 to reach SchemaVersion 90.
-	89: `ALTER TABLE sessions ADD COLUMN archived_at TEXT;`,
 }
 
 // usageCapTablesMigration is the SQLite incremental migration for schema v66 → v67.
@@ -2293,10 +1661,14 @@ func updateBaseNames(ctx context.Context, db *sql.DB, updateSQL string, rows [][
 
 // EnsureSchema creates tables if they don't exist and applies incremental migrations.
 //
+// Two ledgers run in sequence, mirroring the PostgreSQL split: schema_version drives
+// the upstream patches (migrations) and fork_schema_version drives the fork patches
+// (forkMigrations). schema.sql is the full schema for both chains.
+//
 // Flow:
-//  1. Fresh DB (no schema_version row) → apply full schema.sql + set version = SchemaVersion
-//  2. Existing DB with version < SchemaVersion → apply patches sequentially
-//  3. Existing DB with version == SchemaVersion → no-op
+//  1. Fresh DB (no schema_version row) → apply full schema.sql + record both versions
+//  2. Existing pre-split DB → convert its version onto the two ledgers
+//  3. Existing DB with a version below the target → apply patches sequentially
 //  4. Always: seed master tenant (idempotent)
 func EnsureSchema(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_version (
@@ -2304,12 +1676,17 @@ func EnsureSchema(db *sql.DB) error {
 	)`); err != nil {
 		return fmt.Errorf("create schema_version: %w", err)
 	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS fork_schema_version (
+		version INTEGER NOT NULL PRIMARY KEY
+	)`); err != nil {
+		return fmt.Errorf("create fork_schema_version: %w", err)
+	}
 
 	var current int
 	err := db.QueryRow("SELECT version FROM schema_version LIMIT 1").Scan(&current)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Fresh database — apply full schema.
-		slog.Info("sqlite: applying initial schema", "version", SchemaVersion)
+		slog.Info("sqlite: applying initial schema", "version", SchemaVersion, "fork_version", ForkSchemaVersion)
 		tx, txErr := db.Begin()
 		if txErr != nil {
 			return fmt.Errorf("begin schema tx: %w", txErr)
@@ -2322,6 +1699,10 @@ func EnsureSchema(db *sql.DB) error {
 			tx.Rollback()
 			return fmt.Errorf("set schema version: %w", err)
 		}
+		if _, err := tx.Exec("INSERT INTO fork_schema_version (version) VALUES (?)", ForkSchemaVersion); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("set fork schema version: %w", err)
+		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit schema tx: %w", err)
 		}
@@ -2329,6 +1710,11 @@ func EnsureSchema(db *sql.DB) error {
 	}
 	if err != nil {
 		return fmt.Errorf("read schema version: %w", err)
+	}
+
+	current, err = convertForkLedger(db, current)
+	if err != nil {
+		return err
 	}
 
 	// Apply incremental migrations for existing DBs.
@@ -2433,6 +1819,10 @@ func EnsureSchema(db *sql.DB) error {
 			}
 			slog.Info("sqlite: applied migration", "version", v+1)
 		}
+	}
+
+	if err := applyForkMigrations(db); err != nil {
+		return err
 	}
 
 	return seedMasterTenant(db)

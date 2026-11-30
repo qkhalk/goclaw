@@ -267,4 +267,6 @@ func TestVideoDeleteJob_ActiveJobCancelledNotRemoved(t *testing.T) {
 }
 
 // strconv_Quote avoids importing strconv for one call.
-func strconv_Quote(s string) string { return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"` }
+func strconv_Quote(s string) string {
+	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
+}

@@ -314,9 +314,9 @@ func TestRunEventsHTTPUsesAfterSeqCursor(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
 	var body struct {
-		After    int                       `json:"after"`
-		Items    []store.RunTimelineItem   `json:"items"`
-		NextAfter int                      `json:"next_after"`
+		After     int                     `json:"after"`
+		Items     []store.RunTimelineItem `json:"items"`
+		NextAfter int                     `json:"next_after"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)

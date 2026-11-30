@@ -1,11 +1,11 @@
 ---
 title: "Nhập GoClaw 3.15 (beta.250) vào fork qkhalk"
 description: "Merge-forward toàn bộ upstream 3.15 beta vào fork đã mod, bắt đầu bằng việc tách migration ledger của fork."
-status: pending
+status: in-progress
 priority: P1
 effort: 44h
 issue: null
-branch: feat/upstream-315-merge
+branch: merge-upstream-315
 tags: [infra, database, backend, critical]
 blockedBy: []
 blocks: []
@@ -29,13 +29,13 @@ created: 2026-11-30
 
 | Phase | Name | Status |
 |-------|------|--------|
-| 1 | [Baseline và nhánh làm việc](./phase-01-baseline.md) | Pending |
-| 2 | [Tách migration ledger của fork](./phase-02-migration-ledger.md) | Pending |
-| 3 | [Merge Go core và wiring](./phase-03-merge-go-core.md) | Pending |
-| 4 | [Merge web UI, i18n, docs](./phase-04-merge-ui-i18n-docs.md) | Pending |
-| 5 | [Kiểm chứng tính năng đã nhập](./phase-05-verify-features.md) | Pending |
+| 1 | [Baseline và nhánh làm việc](./phase-01-baseline.md) | Done |
+| 2 | [Tách migration ledger của fork](./phase-02-migration-ledger.md) | Done |
+| 3 | [Merge Go core và wiring](./phase-03-merge-go-core.md) | Done |
+| 4 | [Merge web UI, i18n, docs](./phase-04-merge-ui-i18n-docs.md) | Done |
+| 5 | [Kiểm chứng tính năng đã nhập](./phase-05-verify-features.md) | Done |
 | 6 | [Phát hành v5.1.0](./phase-06-release.md) | Pending |
-| 7 | [Runbook sync và tooling](./phase-07-sync-runbook.md) | Pending |
+| 7 | [Runbook sync và tooling](./phase-07-sync-runbook.md) | Done |
 
 ## Acceptance criteria
 

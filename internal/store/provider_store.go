@@ -52,10 +52,12 @@ const (
 	ProviderBaseten         = "baseten"         // baseten (OpenAI-compat)
 	ProviderChutes          = "chutes"          // chutes (OpenAI-compat)
 	ProviderHuggingFace     = "huggingface"     // huggingface (OpenAI-compat)
+	ProviderAPIRoute        = "api_route"       // API Route (OpenAI-compatible endpoint)
+	ProviderRequesty        = "requesty"        // Requesty (OpenAI-compatible router)
 
 	// MiniMax defaults.
 	MiniMaxDefaultAPIBase = "https://api.minimax.io/v1"
-	MiniMaxDefaultModel   = "MiniMax-M3"
+	MiniMaxDefaultModel   = "MiniMax-M3.1-Flash"
 
 	// Z.AI defaults.
 	ZaiDefaultAPIBase       = "https://api.z.ai/api/paas/v4"
@@ -135,6 +137,14 @@ const (
 	// OpenCode Zen defaults.
 	OpenCodeDefaultAPIBase = "https://opencode.ai/zen/v1"
 	OpenCodeDefaultModel   = "grok-code"
+	// API Route defaults.
+	APIRouteDefaultAPIBase = "https://global.api-route.com/v1"
+	APIRouteDefaultModel   = "gpt-5.4-mini"
+
+	// Requesty defaults. Regional endpoints (e.g. https://router.eu.requesty.ai/v1)
+	// can be set through api_base.
+	RequestyDefaultAPIBase = "https://router.requesty.ai/v1"
+	RequestyDefaultModel   = "openai/gpt-4o-mini"
 )
 
 // Vertex AI constants live in internal/providers/vertex.go to avoid a store→providers import cycle
@@ -186,6 +196,8 @@ var ValidProviderTypes = map[string]bool{
 	ProviderBaseten:         true,
 	ProviderChutes:          true,
 	ProviderHuggingFace:     true,
+	ProviderAPIRoute:        true,
+	ProviderRequesty:        true,
 }
 
 // VertexProviderSettings holds Vertex-specific config stored in llm_providers.settings JSONB.

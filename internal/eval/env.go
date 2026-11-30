@@ -9,11 +9,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 
 	"github.com/nextlevelbuilder/goclaw/internal/store"
 	"github.com/nextlevelbuilder/goclaw/internal/store/pg"
@@ -63,17 +61,10 @@ func NewEnv(dsn, migrationsDir string) (*Env, error) {
 		return nil, fmt.Errorf("eval db unreachable (start the test PG: docker run -d --name pgtest -p 5433:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=goclaw_test pgvector/pgvector:pg18): %w", err)
 	}
 
-	m, err := migrate.New("file://"+filepath.ToSlash(abs), dsn)
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("eval migrate init: %w", err)
-	}
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		m.Close()
+	if err := forkmigrations.Up(dsn, abs); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("eval migrate up: %w", err)
 	}
-	m.Close()
 
 	pg.InitSqlx(db)
 

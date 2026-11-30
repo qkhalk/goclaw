@@ -47,8 +47,10 @@ func TestPruneStage_CompactionCapReached_SkipsCompactionEmitsNudge(t *testing.T)
 	if err := stage.Execute(context.Background(), state); err != nil {
 		t.Fatalf("Execute() error: %v", err)
 	}
-	if stage.Result() != Continue {
-		t.Errorf("Result() = %v, want Continue (cap must not abort the run)", stage.Result())
+	// PruneStage is a plain Stage: only a StageWithResult can abort or break the
+	// loop, so the compaction cap can never end the run.
+	if _, controlsFlow := any(stage).(StageWithResult); controlsFlow {
+		t.Error("PruneStage must not implement StageWithResult (the cap must not abort the run)")
 	}
 	if compactCalls != 0 {
 		t.Errorf("CompactMessages called %d times, want 0 once the cap is reached", compactCalls)
@@ -110,8 +112,10 @@ func TestPruneStage_CompactionBelowCap_StillCompacts(t *testing.T) {
 	if err := stage.Execute(context.Background(), state); err != nil {
 		t.Fatalf("Execute() error: %v", err)
 	}
-	if stage.Result() != Continue {
-		t.Errorf("Result() = %v, want Continue", stage.Result())
+	// PruneStage is a plain Stage: only a StageWithResult can abort or break the
+	// loop, so the compaction cap can never end the run.
+	if _, controlsFlow := any(stage).(StageWithResult); controlsFlow {
+		t.Error("PruneStage must not implement StageWithResult (the cap must not abort the run)")
 	}
 	if compactCalls != 1 {
 		t.Errorf("CompactMessages called %d times, want 1", compactCalls)
@@ -158,8 +162,10 @@ func TestPruneStage_CompactionCapZero_LegacyUnlimited(t *testing.T) {
 	if err := stage.Execute(context.Background(), state); err != nil {
 		t.Fatalf("Execute() error: %v", err)
 	}
-	if stage.Result() != Continue {
-		t.Errorf("Result() = %v, want Continue", stage.Result())
+	// PruneStage is a plain Stage: only a StageWithResult can abort or break the
+	// loop, so the compaction cap can never end the run.
+	if _, controlsFlow := any(stage).(StageWithResult); controlsFlow {
+		t.Error("PruneStage must not implement StageWithResult (the cap must not abort the run)")
 	}
 	if compactCalls != 1 {
 		t.Errorf("CompactMessages called %d times, want 1 (unlimited legacy)", compactCalls)
@@ -208,8 +214,10 @@ func TestPruneStage_CompactionCapReached_StillOverBudget_NoAbort(t *testing.T) {
 	if err := stage.Execute(context.Background(), state); err != nil {
 		t.Fatalf("Execute() error: %v", err)
 	}
-	if stage.Result() != Continue {
-		t.Errorf("Result() = %v, want Continue (must never AbortRun purely due to the cap)", stage.Result())
+	// PruneStage is a plain Stage: only a StageWithResult can abort or break the
+	// loop, so the compaction cap can never end the run.
+	if _, controlsFlow := any(stage).(StageWithResult); controlsFlow {
+		t.Error("PruneStage must not implement StageWithResult (the cap must not abort the run)")
 	}
 	if len(state.Messages.Pending()) == 0 {
 		t.Error("expected a nudge in pending messages when still over budget at the cap")

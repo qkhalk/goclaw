@@ -26,9 +26,9 @@ func (s *stubEventBus) Publish(event eventbus.DomainEvent) {
 func (s *stubEventBus) Subscribe(eventType eventbus.EventType, handler eventbus.DomainEventHandler) func() {
 	return func() {}
 }
-func (s *stubEventBus) Start(ctx context.Context)               {}
-func (s *stubEventBus) Drain(timeout time.Duration) error      { return nil }
-func (s *stubEventBus) DroppedTotal() uint64                   { return 0 }
+func (s *stubEventBus) Start(ctx context.Context)         {}
+func (s *stubEventBus) Drain(timeout time.Duration) error { return nil }
+func (s *stubEventBus) DroppedTotal() uint64              { return 0 }
 
 func (s *stubEventBus) publishedBudgetEvents() []eventbus.DomainEvent {
 	s.mu.Lock()
@@ -82,12 +82,14 @@ func TestThinkStage_BudgetExceeded_EmitTelemetry(t *testing.T) {
 		{Role: "user", Content: "a" + strings.Repeat(" long message", 200)}, // ~1200 tokens
 	})
 
-	err := stage.Execute(context.Background(), state)
-	if err == nil {
-		t.Fatal("expected budget-exceeded abort, got nil error")
+	if err := stage.Execute(context.Background(), state); err != nil {
+		t.Fatalf("Execute() error = %v, want nil (the run stops through the stage result)", err)
 	}
-	if !strings.Contains(err.Error(), "final request context budget") {
-		t.Fatalf("unexpected error: %v", err)
+	if got := stage.Result(); got != AbortRun {
+		t.Fatalf("Result() = %v, want AbortRun", got)
+	}
+	if !strings.Contains(state.StopReason, "context budget") {
+		t.Fatalf("StopReason = %q, want a context-budget reason", state.StopReason)
 	}
 
 	evs := bus.publishedBudgetEvents()
@@ -110,8 +112,8 @@ func TestThinkStage_BudgetExceeded_EmitTelemetry(t *testing.T) {
 }
 
 // TestThinkStage_BudgetExceeded_NoEventBus_NoPanic verifies nil-safe behavior:
-// when the pipeline has no event bus wired, budget aborts still return the
-// error without panicking (telemetry is best-effort observability).
+// when the pipeline has no event bus wired, budget aborts still stop the run
+// without panicking (telemetry is best-effort observability).
 func TestThinkStage_BudgetExceeded_NoEventBus_NoPanic(t *testing.T) {
 	t.Parallel()
 	deps := &PipelineDeps{
@@ -132,11 +134,13 @@ func TestThinkStage_BudgetExceeded_NoEventBus_NoPanic(t *testing.T) {
 		{Role: "user", Content: "a" + strings.Repeat(" long message", 200)},
 	})
 
-	err := stage.Execute(context.Background(), state)
-	if err == nil {
-		t.Fatal("expected budget-exceeded abort even without event bus")
+	if err := stage.Execute(context.Background(), state); err != nil {
+		t.Fatalf("Execute() error = %v, want nil (the run stops through the stage result)", err)
 	}
-	if !strings.Contains(err.Error(), "final request context budget") {
-		t.Fatalf("unexpected error: %v", err)
+	if got := stage.Result(); got != AbortRun {
+		t.Fatalf("Result() = %v, want AbortRun even without an event bus", got)
+	}
+	if state.StopReason == "" {
+		t.Fatal("StopReason is empty, want the budget reason")
 	}
 }

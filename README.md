@@ -38,8 +38,8 @@ Single binary. Production-tested. Agents that orchestrate — and create slides,
 - **Self-Evolution** — Metrics → suggestions → auto-adapt with guardrails. Agents refine their own communication style
 - **Multi-Tenant PostgreSQL** — Per-user workspaces, per-user context files, encrypted API keys (AES-256-GCM), RBAC, isolated sessions
 - **Skill Library** — 110 repo-native skills (research, scraping, OCR, data-analysis, media-processing, copywriting, databases, ...) with BM25 + semantic hybrid search, plus skills bundled into the binary
-- **40+ LLM Providers** — Anthropic (native HTTP+SSE with prompt caching), OpenAI, OpenRouter, Groq, DeepSeek, Gemini, Mistral, xAI, MiniMax, DashScope, Moonshot/Kimi, Together, Fireworks, Cerebras, NVIDIA NIM, StepFun, Venice, Baseten, Chutes, Hugging Face Router, Synthetic, Kilo Code, OpenCode Zen, Claude CLI, Codex, ACP, Vertex AI, Parallel web search, any OpenAI-compatible endpoint — plus OAuth subscriptions: ChatGPT, Claude Pro/Max, GitHub Copilot
-- **10 Channels** — Telegram (inline pickers, paged skills, localized commands), Discord, Slack, Facebook/Messenger, Zalo OA, Zalo Personal, Feishu/Lark, WhatsApp, Bitrix24 (imbot v2), Pancake
+- **40+ LLM Providers** — Anthropic (native HTTP+SSE with prompt caching), OpenAI, OpenRouter, Requesty, Groq, DeepSeek, Gemini, Mistral, xAI, MiniMax, DashScope, Moonshot/Kimi, Together, Fireworks, Cerebras, NVIDIA NIM, StepFun, Venice, Baseten, Chutes, Hugging Face Router, Synthetic, Kilo Code, OpenCode Zen, Claude CLI, Codex, ACP, Vertex AI, Parallel web search, any OpenAI-compatible endpoint — plus OAuth subscriptions: ChatGPT, Claude Pro/Max, GitHub Copilot
+- **11 Channels** — Telegram (inline pickers, paged skills, localized commands), Discord, Slack, Facebook/Messenger, Zalo OA, Zalo Personal, Feishu/Lark, WhatsApp, Bitrix24 (imbot v2), Pancake, Mattermost
 - **Chat UX** — Per-run permission modes (plan / full access / write approval / always ask), interactive `ask_options` questions in web + Telegram, workspace path autocomplete
 - **Production Security** — 5-layer permission system, rate limiting, prompt injection detection, SSRF protection, AES-256-GCM encryption
 - **Single Binary** — ~25 MB static Go binary, no Node.js runtime, <1s startup, runs on a $5 VPS
@@ -64,7 +64,8 @@ Releases are created manually via GitHub Actions (`release-fork.yaml`) — build
 
 | Tag | Type | Changes | Docker |
 |-----|------|---------|--------|
-| `v4.5.0` | stable | **v4 line — creative tools + cloud drive:** video creation pipeline (storyboard job store with dual-DB migrations, standalone ffmpeg `videoworker` binary, `render_video` tool + HTTP API + WS events), video editor with canvas/timeline/TTS, scene transitions and per-scene transform/filter, client-side watermark remover; **Clouds redesign** — drive-style shell, file ops UI, cross-account transfer + sync pairs, starred/recents/preview/share links, OneDrive provider, shared accounts + per-scope bindings, zero-config embedded OAuth clients; **OAuth subscriptions** Claude Pro/Max + GitHub Copilot; **+13 API-key providers** (NVIDIA NIM, StepFun, Venice, Baseten, Chutes, HF Router, Moonshot, Together, Fireworks, Cerebras, Synthetic, Kilo Code, OpenCode Zen); Bitrix24 imbot v2 migration; web `ask_options`, per-run permission modes, 9router-style usage views | `ghcr.io/qkhalk/goclaw:v4.5.0`, `:v4.5.0-full` |
+| `v5.1.0` | stable | **Upstream 3.15 sync:** merged GoClaw `v3.15.0-beta.250` and kept every fork feature. New: Mattermost channel, AnySearch skill, Serply search, Requesty + API Route providers, permanent channel pairing, team task cancel/retry, vault body search, packages update flow, adaptive thinking for Claude 4.7+/5 with the `max` level, per-chunk Ollama tool-call collection, GPT Image 2.5. **Schema:** the migration ledger is split into upstream and fork chains; `goclaw migrate up` converts an existing database once, after a mandatory backup, and a pre-5.1.0 binary must not run against it | `ghcr.io/qkhalk/goclaw:v5.1.0`, `:v5.1.0-full` |
+| `v4.5.0` | stable | **v4 line — creative tools + cloud drive:** video creation pipeline (storyboard job store with dual-DB migrations, standalone ffmpeg `videoworker` binary, `render_video` tool + HTTP API + WS events), video editor with canvas/timeline/TTS, scene transitions and per-scene transform/filter, client-side watermark remover; **Clouds redesign** — drive-style shell, file ops UI, cross-account transfer + sync pairs, starred/recents/preview/share links, OneDrive provider, shared accounts + per-scope bindings, zero-config embedded OAuth clients; **OAuth subscriptions** Claude Pro/Max + GitHub Copilot; **+13 API-key providers** (NVIDIA NIM, StepFun, Venice, Baseten, Chutes, HF Router, Moonshot, Together, Fireworks, Cerebras, Synthetic, Kilo Code, OpenCode Zen); Bitrix24 imbot v2 migration; web `ask_options`, per-run permission modes, 9router-style usage views | `ghcr.io/qkhalk/goclaw:v5.1.0`, `:v4.5.0-full` |
 | `v3.16.1` | stable | **Phase B — Resource leak & retry hardening:** scheduler session eviction, watchdog age-based eviction, timeline delta coalescing, retry admission hardening (`RetryDoFor`, fail-closed waiters). **Phase A:** security P0 fixes + slash command palette. Reliability layer; `/gc:` command system. **Parallel web search provider** | `ghcr.io/qkhalk/goclaw:v3.16.1`, `:v3.16.1-full` |
 
 > **In development:** PPTX Studio (in-browser slide deck editor with `.pptx` export), a design-only `pptx-designer` agent with bundled deck-design/visual-style skills, and an expansion to 110 repo-native skills. See [CHANGELOG.md](CHANGELOG.md) for details.
@@ -227,16 +228,21 @@ make down WITH_BROWSER=1 WITH_OTEL=1
 
 When `GOCLAW_*_API_KEY` environment variables are set, the gateway auto-onboards without interactive prompts — detects provider, runs migrations, and seeds default data.
 
-> **Docker image variants:**
+> **Docker image variants** (what `release-fork.yaml` publishes for each tag):
 > | Image | Description |
 > |-------|-------------|
-> | `ghcr.io/qkhalk/goclaw:v4.5.0` | Backend + embedded web UI + Python (**recommended**) |
-> | `ghcr.io/qkhalk/goclaw:v4.5.0-base` | Backend API-only, no web UI, no runtimes |
-> | `ghcr.io/qkhalk/goclaw:v4.5.0-full` | All runtimes + skill dependencies pre-installed |
-> | `ghcr.io/qkhalk/goclaw:latest` | Alias for the latest stable tag |
+> | `ghcr.io/qkhalk/goclaw:v5.1.0` | Backend + embedded web UI + Python (**recommended**) |
+> | `ghcr.io/qkhalk/goclaw:v5.1.0-full` | All runtimes + skill dependencies pre-installed |
+>
+> The fork publishes version tags only: no `latest` alias, no `-base` variant.
+> For an API-only image, build with `--build-arg ENABLE_EMBEDUI=false --build-arg ENABLE_PYTHON=false`.
 >
 > For custom builds (Tailscale, Redis): `docker build --build-arg ENABLE_TSNET=true ...`
 > See the [Deployment Guide](https://docs.goclaw.sh/#deploy-docker-compose) for details.
+
+## Easypanel
+
+[Easypanel](https://easypanel.io) is a self-hosted Docker deployment platform, and GoClaw has a one-click deployment template there: https://easypanel.io/templates/goclaw. It deploys the full stack (Postgres with pgvector, the GoClaw backend, headless Chrome for browser automation, and the web UI) - you'll still need to set your `GOCLAW_*_API_KEY` after deploying.
 
 ## Updating
 

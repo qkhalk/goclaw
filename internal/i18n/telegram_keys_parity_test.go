@@ -112,9 +112,9 @@ var verbCases = []struct {
 	{MsgTGStatusCtx, []any{"100k"}},
 	{MsgTGStatusCompactions, []any{2}},
 	{MsgTGStatusThinkMode, []any{"low", "dev"}},
-		{MsgTGStatusQueue, []any{"main", 1, 4, 0}},
-		{MsgTGSubagentArchiveAllConfirm, []any{3}},
-		{MsgTGSubagentArchiveAllBtn, []any{3}},
+	{MsgTGStatusQueue, []any{"main", 1, 4, 0}},
+	{MsgTGSubagentArchiveAllConfirm, []any{3}},
+	{MsgTGSubagentArchiveAllBtn, []any{3}},
 }
 
 func TestI18nTelegramKeys_FormatVerbsStable(t *testing.T) {

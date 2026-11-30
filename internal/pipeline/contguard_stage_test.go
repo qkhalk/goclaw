@@ -29,7 +29,7 @@ func (s *stubProvider) ChatStream(_ context.Context, _ providers.ChatRequest, _ 
 }
 
 func (s *stubProvider) DefaultModel() string { return "stub-model" }
-func (s *stubProvider) Name() string          { return "stub" }
+func (s *stubProvider) Name() string         { return "stub" }
 
 // contGuardState builds a RunState positioned after ThinkStage's final-answer
 // path: an empty final response with the empty-reply nudge exhausted.
@@ -121,9 +121,13 @@ func TestContinuationGate_NoFireWithDeliverable(t *testing.T) {
 	stage := NewContinuationGate(deps)
 
 	for name, mutate := range map[string]func(*RunState){
-		"media results":      func(s *RunState) { s.Tool.MediaResults = []MediaResult{{Path: "/tmp/img.png", ContentType: "image/png"}} },
-		"forwarded media":    func(s *RunState) { s.Input.ForwardMedia = []bus.MediaFile{{Path: "/tmp/doc.pdf", MimeType: "application/pdf"}} },
-		"content suffix":     func(s *RunState) { s.Input.ContentSuffix = "\n![img](/media/img.png)" },
+		"media results": func(s *RunState) {
+			s.Tool.MediaResults = []MediaResult{{Path: "/tmp/img.png", ContentType: "image/png"}}
+		},
+		"forwarded media": func(s *RunState) {
+			s.Input.ForwardMedia = []bus.MediaFile{{Path: "/tmp/doc.pdf", MimeType: "application/pdf"}}
+		},
+		"content suffix": func(s *RunState) { s.Input.ContentSuffix = "\n![img](/media/img.png)" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			state := contGuardState()

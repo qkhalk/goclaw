@@ -348,13 +348,13 @@ type AgentEvent struct {
 
 // LoopConfig configures a new Loop.
 type LoopConfig struct {
-	ID               string
-	Provider         providers.Provider
-	Model            string
-	ContextWindow    int
-	MaxTokens        int // max output tokens per LLM call (0 = default 8192)
-	MaxIterations    int
-	MaxToolCalls     int
+	ID            string
+	Provider      providers.Provider
+	Model         string
+	ContextWindow int
+	MaxTokens     int // max output tokens per LLM call (0 = default 8192)
+	MaxIterations int
+	MaxToolCalls  int
 	// Supervisor caps think-stage LLM calls, wall-clock run time and
 	// consecutive tool failures per run (proactive resource enforcement).
 	// Nil = package defaults apply.
@@ -774,6 +774,7 @@ type RunResult struct {
 	LastBlockReply string                `json:"lastBlockReply,omitempty"` // last block reply content (for dedup)
 	LoopKilled     bool                  `json:"loopKilled,omitempty"`     // true when run was terminated by loop detector
 	Calls          []providers.CallUsage `json:"calls,omitempty"`          // per-call usage breakdown
+	StopReason     string                `json:"stopReason,omitempty"`     // why the pipeline (not the model) ended the run
 
 	// completion is the record-only completion-verification outcome attached
 	// by runViaPipeline before the completed event is emitted. Unexported so

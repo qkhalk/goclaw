@@ -140,7 +140,7 @@ func subagentLLMOptions(task *SubagentTask) map[string]any {
 		}
 		// Only concrete efforts are forwarded; "off" and invalid values keep
 		// the historical behavior of sending no thinking option at all.
-		if lvl := providers.NormalizeReasoningEffort(def.ThinkingLevel); lvl == "low" || lvl == "medium" || lvl == "high" || lvl == "xhigh" {
+		if lvl := providers.NormalizeReasoningEffort(def.ThinkingLevel); lvl == "low" || lvl == "medium" || lvl == "high" || lvl == "xhigh" || lvl == "max" {
 			thinkingLevel = lvl
 		}
 	}

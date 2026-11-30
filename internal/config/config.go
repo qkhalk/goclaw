@@ -679,12 +679,11 @@ type MemoryFlushConfig struct {
 // ContextPruningConfig configures in-memory context pruning of old tool results.
 // Matches TS openclaw/src/agents/pi-hooks/context-pruning/settings.ts.
 //
-// Mode "" (default) or "off" → pruning disabled, zero overhead.
-// Mode "cache-ttl" → prune eligible tool results when ratio exceeds softTrimRatio,
-//
-//	gated by provider prompt-cache TTL (see PruneStage).
+// Mode "" (default) or "cache-ttl" → prune eligible tool results when ratio exceeds
+// softTrimRatio; only an explicit "cache-ttl" is gated by the provider prompt-cache TTL (see PruneStage).
+// Mode "off" → pruning disabled, zero overhead.
 type ContextPruningConfig struct {
-	Mode                 string  `json:"mode,omitempty"`                 // "" (default off), "off", "cache-ttl"
+	Mode                 string  `json:"mode,omitempty"`                 // "" (default cache-ttl), "off", "cache-ttl"
 	TTL                  string  `json:"ttl,omitempty"`                  // cache TTL gate duration (default "5m"), Go duration string e.g. "5m", "30s"
 	KeepLastAssistants   int     `json:"keepLastAssistants,omitempty"`   // protect last N assistant msgs (default 3)
 	SoftTrimRatio        float64 `json:"softTrimRatio,omitempty"`        // start soft trim at this % of window (default 0.3)
@@ -985,13 +984,13 @@ func (cc CronConfig) ToRetryConfig() cron.RetryConfig {
 // SubagentsConfig configures the GoClaw subagent system.
 // All fields optional — zero values mean "use default".
 type SubagentsConfig struct {
-	MaxConcurrent       int    `json:"maxConcurrent,omitempty"`       // executing descendants per root agent; default 20
-	MaxSpawnDepth       int    `json:"maxSpawnDepth,omitempty"`       // default 1, range 1-5
-	MaxChildrenPerAgent int    `json:"maxChildrenPerAgent,omitempty"` // default 5, range 1-20
-	ArchiveAfterMinutes int    `json:"archiveAfterMinutes,omitempty"` // default 60
-	MaxRetries          int    `json:"maxRetries,omitempty"`          // max LLM retries on error (default 2)
-	Model               string `json:"model,omitempty"`               // model override for subagents
-	Definitions         []SubagentDefinition `json:"definitions,omitempty"` // named reusable spawn templates
+	MaxConcurrent       int                  `json:"maxConcurrent,omitempty"`       // executing descendants per root agent; default 20
+	MaxSpawnDepth       int                  `json:"maxSpawnDepth,omitempty"`       // default 1, range 1-5
+	MaxChildrenPerAgent int                  `json:"maxChildrenPerAgent,omitempty"` // default 5, range 1-20
+	ArchiveAfterMinutes int                  `json:"archiveAfterMinutes,omitempty"` // default 60
+	MaxRetries          int                  `json:"maxRetries,omitempty"`          // max LLM retries on error (default 2)
+	Model               string               `json:"model,omitempty"`               // model override for subagents
+	Definitions         []SubagentDefinition `json:"definitions,omitempty"`         // named reusable spawn templates
 }
 
 // SubagentDefinition is a named, reusable spawn template persisted in the

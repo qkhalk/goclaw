@@ -211,6 +211,24 @@ func registerAllMethods(server *gateway.Server, agents *agent.Router, sessStore 
 // exist:
 //
 //	wireSubagentMethods(cfg, server, pgStores.Agents, pgStores.SubagentTasks, subagentMgr)
+// subagentCancelScope builds the manager scope for a persisted task row.
+//
+// SubagentManager only cancels an in-memory task whose origin session matches
+// the scope, so the session is copied from the same row the handler already
+// authorized. A scope without it matches only tasks spawned outside any
+// session, and every chat-spawned task carries one.
+func subagentCancelScope(task *store.SubagentTaskData) tools.TaskScope {
+	scope := tools.TaskScope{
+		TenantID:     task.TenantID,
+		RootAgentID:  task.RootAgentID,
+		RootAgentKey: task.ParentAgentKey,
+	}
+	if task.SessionKey != nil {
+		scope.SessionKey = *task.SessionKey
+	}
+	return scope
+}
+
 func wireSubagentMethods(
 	cfg *config.Config,
 	server *gateway.Server,
@@ -231,11 +249,7 @@ func wireSubagentMethods(
 		if runtimeID == "" {
 			return false
 		}
-		return mgr.CancelTask(tools.TaskScope{
-			TenantID:     task.TenantID,
-			RootAgentID:  task.RootAgentID,
-			RootAgentKey: task.ParentAgentKey,
-		}, runtimeID)
+		return mgr.CancelTask(subagentCancelScope(task), runtimeID)
 	})
 	m.Register(server.Router())
 	slog.Info("subagents.* RPC methods registered", "methods", []string{

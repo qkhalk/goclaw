@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/nextlevelbuilder/goclaw/internal/reliability"
@@ -17,7 +18,7 @@ type CodexRoutingDefaults struct {
 }
 
 // DefaultCodexModel is the default model for ChatGPT Subscription (OAuth).
-const DefaultCodexModel = "gpt-5.5"
+const DefaultCodexModel = "gpt-6.1-sol"
 
 // CodexProvider implements Provider for the OpenAI Responses API,
 // used with ChatGPT subscription via OAuth (Codex flow).
@@ -267,7 +268,13 @@ func (p *CodexProvider) chatStreamOnce(ctx context.Context, req ChatRequest, mod
 	imageState.appendToResponse(result)
 
 	// Build tool calls from accumulators
+	// Emit in the order the model produced them, not map iteration order.
+	ordered := make([]*codexToolCallAcc, 0, len(toolCalls))
 	for _, acc := range toolCalls {
+		ordered = append(ordered, acc)
+	}
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].seq < ordered[j].seq })
+	for _, acc := range ordered {
 		if acc.name == "" {
 			continue
 		}
@@ -342,7 +349,7 @@ func (p *CodexProvider) processSSEEvent(event *codexSSEEvent, result *ChatRespon
 		if event.ItemID != "" {
 			acc := toolCalls[event.ItemID]
 			if acc == nil {
-				acc = &codexToolCallAcc{}
+				acc = &codexToolCallAcc{seq: len(toolCalls)}
 				toolCalls[event.ItemID] = acc
 			}
 			acc.rawArgs += event.Delta
@@ -358,7 +365,7 @@ func (p *CodexProvider) processSSEEvent(event *codexSSEEvent, result *ChatRespon
 			case "function_call":
 				acc := toolCalls[event.Item.ID]
 				if acc == nil {
-					acc = &codexToolCallAcc{}
+					acc = &codexToolCallAcc{seq: len(toolCalls)}
 				}
 				acc.callID = event.Item.CallID
 				acc.name = event.Item.Name

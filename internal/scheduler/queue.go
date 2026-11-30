@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -78,13 +79,26 @@ type TokenEstimateFunc func(sessionKey string) (tokens int, contextWindow int)
 type PendingRequest struct {
 	Req        agent.RunRequest
 	ResultCh   chan RunOutcome
-	EnqueuedAt time.Time // timestamp when enqueued, used for stale message detection
+	EnqueuedAt time.Time       // timestamp when enqueued, used for stale message detection
+	Ctx        context.Context // the Enqueue caller's context; the run derives from it, wherever it is started from
 }
 
 // RunOutcome is the result of a scheduled agent run.
 type RunOutcome struct {
 	Result *agent.RunResult
 	Err    error
+}
+
+// Failure returns Err, or the reason the pipeline stopped the run itself (the
+// run still carries a user-facing notice). Automated consumers treat both as failed.
+func (o RunOutcome) Failure() error {
+	if o.Err != nil {
+		return o.Err
+	}
+	if o.Result != nil && o.Result.StopReason != "" {
+		return errors.New(o.Result.StopReason)
+	}
+	return nil
 }
 
 // activeRunEntry tracks a running agent execution with its generation.
@@ -119,7 +133,6 @@ type SessionQueue struct {
 	activeOrder     []string                  // FIFO order of active runIDs
 	maxConcurrent   int                       // effective limit (from config or per-session override)
 	timer           *time.Timer               // debounce timer
-	parentCtx       context.Context           // stored from first Enqueue call
 	abortCutoffTime time.Time                 // messages enqueued before this are stale
 	generation      uint64                    // bumped on Reset() to ignore stale completions
 
@@ -197,7 +210,7 @@ func (sq *SessionQueue) hasCapacity() bool {
 // Returns a channel that receives the result when the run completes.
 func (sq *SessionQueue) Enqueue(ctx context.Context, req agent.RunRequest) <-chan RunOutcome {
 	outcome := make(chan RunOutcome, 1)
-	pending := &PendingRequest{Req: req, ResultCh: outcome, EnqueuedAt: time.Now()}
+	pending := &PendingRequest{Req: req, ResultCh: outcome, EnqueuedAt: time.Now(), Ctx: ctx}
 
 	sq.mu.Lock()
 	defer sq.mu.Unlock()
@@ -209,11 +222,6 @@ func (sq *SessionQueue) Enqueue(ctx context.Context, req agent.RunRequest) <-cha
 	sq.touchLocked()
 	if sq.sched != nil && sq.evicted.Load() {
 		sq.sched.reattach(sq)
-	}
-
-	// Store parent context for spawning future runs
-	if sq.parentCtx == nil {
-		sq.parentCtx = ctx
 	}
 
 	switch sq.config.Mode {
@@ -228,7 +236,7 @@ func (sq *SessionQueue) Enqueue(ctx context.Context, req agent.RunRequest) <-cha
 		sq.drainQueue(RunOutcome{Err: context.Canceled})
 		sq.queue = append(sq.queue, pending)
 		if sq.hasCapacity() {
-			sq.scheduleNext(ctx)
+			sq.scheduleNext()
 		}
 
 	default: // queue, followup
@@ -239,7 +247,7 @@ func (sq *SessionQueue) Enqueue(ctx context.Context, req agent.RunRequest) <-cha
 		}
 
 		if sq.hasCapacity() {
-			sq.scheduleNext(ctx)
+			sq.scheduleNext()
 		}
 	}
 
@@ -248,14 +256,14 @@ func (sq *SessionQueue) Enqueue(ctx context.Context, req agent.RunRequest) <-cha
 
 // scheduleNext starts the next queued request(s), applying debounce.
 // Must be called with sq.mu held.
-func (sq *SessionQueue) scheduleNext(ctx context.Context) {
+func (sq *SessionQueue) scheduleNext() {
 	if len(sq.queue) == 0 {
 		return
 	}
 
 	debounce := time.Duration(sq.config.DebounceMs) * time.Millisecond
 	if debounce <= 0 {
-		sq.startAvailable(ctx)
+		sq.startAvailable()
 		return
 	}
 
@@ -267,23 +275,23 @@ func (sq *SessionQueue) scheduleNext(ctx context.Context) {
 		sq.mu.Lock()
 		defer sq.mu.Unlock()
 		if sq.hasCapacity() && len(sq.queue) > 0 {
-			sq.startAvailable(ctx)
+			sq.startAvailable()
 		}
 	})
 }
 
 // startAvailable starts as many queued requests as capacity allows.
 // Must be called with sq.mu held.
-func (sq *SessionQueue) startAvailable(ctx context.Context) {
+func (sq *SessionQueue) startAvailable() {
 	for sq.hasCapacity() && len(sq.queue) > 0 {
-		sq.startOne(ctx)
+		sq.startOne()
 	}
 }
 
 // startOne picks the first queued request and runs it in the lane.
 // Skips stale messages that were enqueued before the last abort cutoff.
 // Must be called with sq.mu held.
-func (sq *SessionQueue) startOne(ctx context.Context) {
+func (sq *SessionQueue) startOne() {
 	// Skip stale messages enqueued before the last /stopall abort cutoff.
 	for len(sq.queue) > 0 {
 		head := sq.queue[0]
@@ -311,7 +319,7 @@ func (sq *SessionQueue) startOne(ctx context.Context) {
 	sq.queue = sq.queue[1:]
 
 	runID := pending.Req.RunID
-	runCtx, cancel := context.WithCancel(ctx)
+	runCtx, cancel := context.WithCancel(pending.Ctx)
 	sq.activeRuns[runID] = activeRunEntry{cancel: cancel, generation: sq.generation}
 	sq.activeOrder = append(sq.activeOrder, runID)
 
@@ -328,7 +336,7 @@ func (sq *SessionQueue) startOne(ctx context.Context) {
 		return
 	}
 
-	err := lane.Submit(ctx, func() {
+	err := lane.Submit(pending.Ctx, func() {
 		sq.executeRun(runCtx, runID, gen, pending)
 	})
 	if err != nil {
@@ -353,7 +361,7 @@ func (sq *SessionQueue) executeRun(ctx context.Context, runID string, runGenerat
 			delete(sq.activeRuns, runID)
 			sq.removeFromOrder(runID)
 			if sq.hasCapacity() && len(sq.queue) > 0 {
-				sq.scheduleNext(sq.parentCtx)
+				sq.scheduleNext()
 			}
 			sq.mu.Unlock()
 		}
@@ -379,8 +387,7 @@ func (sq *SessionQueue) executeRun(ctx context.Context, runID string, runGenerat
 	}
 
 	if sq.hasCapacity() && len(sq.queue) > 0 {
-		// Use parentCtx (not the per-run ctx which may be cancelled)
-		sq.scheduleNext(sq.parentCtx)
+		sq.scheduleNext()
 	}
 	sq.mu.Unlock()
 }

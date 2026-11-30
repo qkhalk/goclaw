@@ -104,7 +104,7 @@ func TestFreshToolResultCap_MediaPreserved(t *testing.T) {
 func TestFreshToolResultCap_ZeroConfig_NoChange(t *testing.T) {
 	t.Parallel()
 	deps := &PipelineDeps{
-		Config:      PipelineConfig{ContextWindow: 10000, MaxTokens: 500},
+		Config:       PipelineConfig{ContextWindow: 10000, MaxTokens: 500},
 		TokenCounter: &mockTokenCounter{countPerMessage: 1},
 		// GetPruningConfig nil — cap disabled.
 	}

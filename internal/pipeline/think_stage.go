@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/nextlevelbuilder/goclaw/internal/eventbus"
+	"github.com/nextlevelbuilder/goclaw/internal/i18n"
 	"github.com/nextlevelbuilder/goclaw/internal/providers"
 	"github.com/nextlevelbuilder/goclaw/internal/reliability"
+	"github.com/nextlevelbuilder/goclaw/internal/store"
 	"github.com/nextlevelbuilder/goclaw/pkg/protocol"
 )
 
@@ -97,12 +99,14 @@ func (s *ThinkStage) Execute(ctx context.Context, state *RunState) error {
 	// context budget before any provider call is attempted.
 	req, estimate, err := s.prepareFinalRequest(ctx, state, toolDefs)
 	if err != nil {
-		// Pre-transport budget abort (Gap D): emit failure-context telemetry when
-		// the request could not be brought under the hard cap. The estimate is the
-		// one that drove the reduction ladder — even when it was executed against
-		// the pre-guard request state, it is the closest pre-abort snapshot.
-		if isFinalRequestBudgetErr(err) {
+		// Pre-transport budget abort: emit failure-context telemetry, then stop the
+		// run with the localized final message and a stop reason instead of a raw
+		// error. The estimate is the one that drove the reduction ladder — even when
+		// it ran against the pre-guard request state, it is the closest pre-abort
+		// snapshot.
+		if errors.Is(err, ErrContextBudgetExceeded) || isFinalRequestBudgetErr(err) {
 			s.emitBudgetExceeded(state, estimate, true)
+			return s.stopForContextBudget(ctx, state, err)
 		}
 		return err
 	}
@@ -122,7 +126,7 @@ func (s *ThinkStage) Execute(ctx context.Context, state *RunState) error {
 		if isRequestBudgetExceededErr(err) {
 			if state.Think.OverflowRetries >= maxBudgetReductionRetries {
 				s.emitBudgetExceeded(state, estimate, true)
-				return fmt.Errorf("request context budget exceeded after reduction: %w", err)
+				return s.stopForContextBudget(ctx, state, fmt.Errorf("request %w after reduction: %w", ErrContextBudgetExceeded, err))
 			}
 			if s.reduceForBudgetExceeded(ctx, state) {
 				// This LLM call produced no response, so LastResponse still holds
@@ -134,7 +138,7 @@ func (s *ThinkStage) Execute(ctx context.Context, state *RunState) error {
 				return nil // Retry this iteration (Continue result) with reduced context.
 			}
 			s.emitBudgetExceeded(state, estimate, true)
-			return fmt.Errorf("request context budget exceeded, reduction exhausted: %w", err)
+			return s.stopForContextBudget(ctx, state, fmt.Errorf("request %w, reduction exhausted: %w", ErrContextBudgetExceeded, err))
 		}
 		// Issue 958: Check for context overflow — attempt emergency compaction + retry
 		if isContextOverflowErr(err) {
@@ -279,6 +283,16 @@ func (s *ThinkStage) Execute(ctx context.Context, state *RunState) error {
 
 	s.emitToolIterationBlockReply(ctx, resp)
 
+	return nil
+}
+
+// stopForContextBudget ends the run with a localized notice instead of an error so
+// FinalizeStage still persists this run's tool results and delivers the reply.
+func (s *ThinkStage) stopForContextBudget(ctx context.Context, state *RunState, cause error) error {
+	slog.Warn("context_budget.run_stopped", "run_id", state.RunID, "iteration", state.Iteration, "error", cause)
+	state.Observe.FinalContent = i18n.T(store.LocaleFromContext(ctx), i18n.MsgContextBudgetExceeded)
+	state.StopReason = cause.Error()
+	s.result = AbortRun
 	return nil
 }
 

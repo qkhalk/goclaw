@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/nextlevelbuilder/goclaw/internal/config"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 )
 
 func onboardCmd() *cobra.Command {
@@ -88,19 +90,14 @@ func runOnboard() {
 
 	// ── Step 4: Migrations ──
 	fmt.Print("  Running migrations... ")
-	m, err := newMigrator(postgresDSN)
-	if err != nil {
+	if err := prepareLedger(context.Background(), postgresDSN); err != nil {
+		fmt.Printf("FAILED: %v\n", err)
+		fmt.Println("  You can run it manually later: ./goclaw migrate up")
+	} else if err := forkmigrations.Up(postgresDSN, resolveMigrationsDir()); err != nil {
 		fmt.Printf("FAILED: %v\n", err)
 		fmt.Println("  You can run it manually later: ./goclaw migrate up")
 	} else {
-		if err := m.Up(); err != nil && err.Error() != "no change" {
-			fmt.Printf("FAILED: %v\n", err)
-			fmt.Println("  You can run it manually later: ./goclaw migrate up")
-		} else {
-			v, _, _ := m.Version()
-			fmt.Printf("OK (version: %d)\n", v)
-		}
-		m.Close()
+		fmt.Println("OK")
 	}
 
 	// ── Step 5: Seed placeholder providers for UI ──

@@ -5,20 +5,22 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	"github.com/golang-migrate/migrate/v4/source"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/spf13/cobra"
 
+	"github.com/nextlevelbuilder/goclaw/internal/backup"
 	"github.com/nextlevelbuilder/goclaw/internal/config"
 	"github.com/nextlevelbuilder/goclaw/internal/upgrade"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 )
 
 var migrationsDir string
@@ -39,30 +41,50 @@ func resolveMigrationsDir() string {
 	return filepath.Join(filepath.Dir(exe), "migrations")
 }
 
-// newMigrationSource opens the migrations directory as a golang-migrate source.
-// It uses an iofs source over os.DirFS rather than a file:// URL: golang-migrate's
-// file source driver mis-parses Windows absolute paths — the drive-letter URL
-// "file:///D:/..." fails with "open ." errors — whereas os.DirFS uses native OS
-// path handling and behaves identically on every platform.
-func newMigrationSource() (source.Driver, error) {
-	dir := resolveMigrationsDir()
-	src, err := iofs.New(os.DirFS(dir), ".")
-	if err != nil {
-		return nil, fmt.Errorf("open migrations dir %q: %w", dir, err)
-	}
-	return src, nil
+// newMigrator opens the upstream migration chain (migrations/*.sql) against the
+// default schema_migrations ledger.
+func newMigrator(dsn string) (*migrate.Migrate, error) {
+	return forkmigrations.OpenUpstream(dsn, resolveMigrationsDir())
 }
 
-func newMigrator(dsn string) (*migrate.Migrate, error) {
-	src, err := newMigrationSource()
-	if err != nil {
-		return nil, err
+// newForkMigrator opens the fork migration chain (migrations/fork/*.sql) against
+// the fork_schema_migrations ledger.
+func newForkMigrator(dsn string) (*migrate.Migrate, error) {
+	return forkmigrations.OpenFork(dsn, resolveMigrationsDir())
+}
+
+// prepareLedger rewrites a pre-split migration ledger before anything else runs.
+// It is a no-op on a fresh or already converted database.
+func prepareLedger(ctx context.Context, dsn string) error {
+	opts := forkmigrations.ConvertOptions{
+		BackupPath:   preConversionBackupPath(),
+		DumpDatabase: func(ctx context.Context, w io.Writer) error { return backup.DumpDatabase(ctx, dsn, w) },
+		SkipBackup:   os.Getenv("GOCLAW_SKIP_MIGRATION_BACKUP") == "1",
+		Log:          slog.Default(),
 	}
-	m, err := migrate.NewWithSourceInstance("iofs", src, dsn)
-	if err != nil {
-		return nil, fmt.Errorf("create migrator: %w", err)
+	if opts.SkipBackup {
+		slog.Warn("security.migration_backup_skipped: GOCLAW_SKIP_MIGRATION_BACKUP=1, converting without a dump")
 	}
-	return m, nil
+	converted, err := forkmigrations.Convert(ctx, dsn, resolveMigrationsDir(), opts)
+	if err != nil {
+		return err
+	}
+	if converted {
+		slog.Info("migration ledger converted to the split layout")
+	}
+	return nil
+}
+
+// preConversionBackupPath is where a ledger conversion writes its dump.
+func preConversionBackupPath() string {
+	dir := os.TempDir()
+	if cfg, err := config.Load(resolveConfigPath()); err == nil {
+		if dataDir := cfg.ResolvedDataDir(); dataDir != "" {
+			dir = dataDir
+		}
+	}
+	return filepath.Join(dir, "backups",
+		"pre-fork-ledger-"+time.Now().UTC().Format("20060102-150405")+".sql")
 }
 
 func resolveDSN() (string, error) {
@@ -100,24 +122,38 @@ func migrateCmd() *cobra.Command {
 func migrateUpCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "up",
-		Short: "Apply all pending migrations",
+		Short: "Apply all pending migrations (upstream chain, then fork chain)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dsn, err := resolveDSN()
 			if err != nil {
 				return err
 			}
+			ctx := cmd.Context()
+			if err := prepareLedger(ctx, dsn); err != nil {
+				return err
+			}
+
 			m, err := newMigrator(dsn)
 			if err != nil {
 				return err
 			}
-			defer m.Close()
-
 			if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 				return fmt.Errorf("migrate up: %w", err)
 			}
-
 			v, dirty, _ := m.Version()
-			slog.Info("migration complete", "version", v, "dirty", dirty)
+			_, _ = m.Close()
+			slog.Info("upstream migration complete", "version", v, "dirty", dirty)
+
+			fm, err := newForkMigrator(dsn)
+			if err != nil {
+				return err
+			}
+			if err := fm.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+				return fmt.Errorf("fork migrate up: %w", err)
+			}
+			fv, fdirty, _ := fm.Version()
+			_, _ = fm.Close()
+			slog.Info("fork migration complete", "version", fv, "dirty", fdirty)
 
 			// Run pending data hooks after SQL migrations.
 			db, dbErr := sql.Open("pgx", dsn)
@@ -139,17 +175,30 @@ func migrateUpCmd() *cobra.Command {
 	}
 }
 
+// openLedger opens the ledger selected by the command's --fork flag.
+func openLedger(dsn string, fork bool) (*migrate.Migrate, error) {
+	if fork {
+		return newForkMigrator(dsn)
+	}
+	return newMigrator(dsn)
+}
+
 func migrateDownCmd() *cobra.Command {
-	var steps int
+	var (
+		steps    int
+		forkOnly bool
+	)
 	cmd := &cobra.Command{
 		Use:   "down",
-		Short: "Roll back migrations (default: 1 step)",
+		Short: "Roll back migrations (default: 1 step on the upstream ledger)",
+		Long: "Roll back migrations. By default this walks the upstream ledger; pass\n" +
+			"--fork to walk the fork ledger instead.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dsn, err := resolveDSN()
 			if err != nil {
 				return err
 			}
-			m, err := newMigrator(dsn)
+			m, err := openLedger(dsn, forkOnly)
 			if err != nil {
 				return err
 			}
@@ -163,18 +212,19 @@ func migrateDownCmd() *cobra.Command {
 			}
 
 			v, dirty, _ := m.Version()
-			slog.Info("rollback complete", "version", v, "dirty", dirty)
+			slog.Info("rollback complete", "version", v, "dirty", dirty, "fork", forkOnly)
 			return nil
 		},
 	}
 	cmd.Flags().IntVarP(&steps, "steps", "n", 1, "number of steps to roll back")
+	cmd.Flags().BoolVar(&forkOnly, "fork", false, "operate on the fork ledger (fork_schema_migrations)")
 	return cmd
 }
 
 func migrateVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Show current migration version",
+		Short: "Show current migration versions for both ledgers",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dsn, err := resolveDSN()
 			if err != nil {
@@ -184,20 +234,31 @@ func migrateVersionCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer m.Close()
-
 			v, dirty, err := m.Version()
+			_, _ = m.Close()
 			if err != nil {
-				return fmt.Errorf("get version: %w", err)
+				return fmt.Errorf("get upstream version: %w", err)
 			}
-			fmt.Printf("version: %d, dirty: %v\n", v, dirty)
+			fmt.Printf("upstream: version %d, dirty %v\n", v, dirty)
+
+			fm, err := newForkMigrator(dsn)
+			if err != nil {
+				return err
+			}
+			fv, fdirty, err := fm.Version()
+			_, _ = fm.Close()
+			if err != nil {
+				return fmt.Errorf("get fork version: %w", err)
+			}
+			fmt.Printf("fork:     version %d, dirty %v\n", fv, fdirty)
 			return nil
 		},
 	}
 }
 
 func migrateForceCmd() *cobra.Command {
-	return &cobra.Command{
+	var forkOnly bool
+	cmd := &cobra.Command{
 		Use:   "force <version>",
 		Short: "Force set migration version (no migration applied)",
 		Args:  cobra.ExactArgs(1),
@@ -210,7 +271,7 @@ func migrateForceCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			m, err := newMigrator(dsn)
+			m, err := openLedger(dsn, forkOnly)
 			if err != nil {
 				return err
 			}
@@ -219,14 +280,17 @@ func migrateForceCmd() *cobra.Command {
 			if err := m.Force(version); err != nil {
 				return fmt.Errorf("force version: %w", err)
 			}
-			slog.Info("forced version", "version", version)
+			slog.Info("forced version", "version", version, "fork", forkOnly)
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&forkOnly, "fork", false, "operate on the fork ledger (fork_schema_migrations)")
+	return cmd
 }
 
 func migrateGotoCmd() *cobra.Command {
-	return &cobra.Command{
+	var forkOnly bool
+	cmd := &cobra.Command{
 		Use:   "goto <version>",
 		Short: "Migrate to a specific version",
 		Args:  cobra.ExactArgs(1),
@@ -239,7 +303,7 @@ func migrateGotoCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			m, err := newMigrator(dsn)
+			m, err := openLedger(dsn, forkOnly)
 			if err != nil {
 				return err
 			}
@@ -248,10 +312,12 @@ func migrateGotoCmd() *cobra.Command {
 			if err := m.Migrate(uint(version)); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 				return fmt.Errorf("migrate goto: %w", err)
 			}
-			slog.Info("migrated to version", "version", version)
+			slog.Info("migrated to version", "version", version, "fork", forkOnly)
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&forkOnly, "fork", false, "operate on the fork ledger (fork_schema_migrations)")
+	return cmd
 }
 
 func migrateDropCmd() *cobra.Command {

@@ -332,3 +332,14 @@ func TestShortenSessionKey(t *testing.T) {
 		t.Errorf("shortenSessionKey passthrough = %q", got)
 	}
 }
+
+// The /thinking menu is how a user discovers the accepted levels, so a level
+// the provider layer accepts has to appear there.
+func TestThinkingLevelListIncludesMax(t *testing.T) {
+	for _, lvl := range thinkingLevelList {
+		if lvl == "max" {
+			return
+		}
+	}
+	t.Fatalf("thinkingLevelList = %v, want it to include max", thinkingLevelList)
+}

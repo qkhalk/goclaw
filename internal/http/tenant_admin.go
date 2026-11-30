@@ -94,13 +94,13 @@ func (h *TenantAdminHandler) handlePolicyUpdate(w http.ResponseWriter, r *http.R
 	}
 	locale := store.LocaleFromContext(r.Context())
 	var params struct {
-		AllowedProviders []string          `json:"allowed_providers"`
-		AllowedModels    []string          `json:"allowed_models"`
-		MaxAgents        *int              `json:"max_agents"`
-		MaxSessions      *int              `json:"max_sessions"`
-		MaxTeams         *int              `json:"max_teams"`
-		Quota            json.RawMessage   `json:"quota"`
-		Status           string            `json:"status"`
+		AllowedProviders []string        `json:"allowed_providers"`
+		AllowedModels    []string        `json:"allowed_models"`
+		MaxAgents        *int            `json:"max_agents"`
+		MaxSessions      *int            `json:"max_sessions"`
+		MaxTeams         *int            `json:"max_teams"`
+		Quota            json.RawMessage `json:"quota"`
+		Status           string          `json:"status"`
 	}
 	if !bindJSON(w, r, locale, &params) {
 		return
@@ -200,7 +200,7 @@ func (h *TenantAdminHandler) handleRolesCreate(w http.ResponseWriter, r *http.Re
 	}
 	locale := store.LocaleFromContext(r.Context())
 	var params struct {
-		Name        string `json:"name"`
+		Name        string  `json:"name"`
 		Description *string `json:"description"`
 		Permissions []struct {
 			Permission string `json:"permission"`

@@ -2,6 +2,57 @@
 
 All notable changes to GoClaw are documented here. For full documentation, see [docs.goclaw.sh](https://docs.goclaw.sh).
 
+## v5.1.0
+
+Absorbs upstream GoClaw `v3.15.0-beta.250` and keeps every fork feature. The
+sync procedure is now scripted and documented in
+[`docs/upstream-sync-runbook.md`](docs/upstream-sync-runbook.md).
+
+> **Database conversion required.** This release splits the migration ledger:
+> `migrations/` is the upstream chain, `migrations/fork/` is the fork chain, and
+> a database created by v5.0.x or earlier is converted once by
+> `goclaw migrate up`, in a single transaction, after a mandatory `pg_dump`.
+> **A pre-5.1.0 binary must not run against a converted database** — it refuses
+> to start rather than writing to the wrong ledger, and an explicit
+> `goclaw upgrade` from an old binary leaves the ledger dirty. Restore the dump
+> to go back. `pg_dump` must match the server's major version.
+
+### Added (from upstream)
+
+- **Mattermost channel** — full inbound/outbound support alongside the fork's ten existing channels.
+- **AnySearch skill** — bundled skill (`skills/anysearch`, v3.1.1) for vertical-domain search, batch search and page extraction; works anonymously or with `ANYSEARCH_API_KEY`.
+- **Serply web search provider** — joins the web-search chain, selectable per request with the `provider` argument.
+- **Requesty and API Route providers** — two OpenAI-compatible routers, including env-var keys and secrets masking.
+- **Permanent channel pairing** — a pairing can be made permanent or returned to the 30-day term, from the web UI or `pairing.update`.
+- **Team task cancel/retry** — `teams.tasks.cancel` and `teams.tasks.retry` reachable from the dashboard; the task dialog also shows the full task UUID with one-click copy.
+- **Vault body search** — full-text search reaches document bodies, not just titles, while keeping the existing filters.
+- **Packages update flow** — proactive update checks for GitHub binaries, pip and npm, with a UI to apply them.
+- **Adaptive thinking for Claude 4.7+/Claude 5** and a `max` reasoning level.
+- **Ollama tool-call ordering** — tool calls are collected per chunk, so they are no longer lost or executed twice when repeated in the final chunk.
+- **GPT Image 2.5** — new default image model with an editing-focused variant.
+
+### Fixed (from upstream)
+
+- Queued agent runs no longer inherit the context of the session's first request.
+- Media tools work again for `claude_cli` agents and `/v1/tools/invoke`.
+- Channel reload no longer hangs after a failed channel start.
+- Duplicate vault links no longer abort the whole link write.
+- Upstream security remediation for the gateway's no-token fallback and related paths.
+- Multi-attachment messages no longer trigger one agent reply per attachment.
+
+### Fixed (fork)
+
+- `subagents.cancel` cancels the live run again: the manager scope now carries the task's origin session, which upstream made mandatory. Previously the handler marked the row cancelled while the run kept executing.
+- Provider settings persist again on update: the handler writes the marshaled JSON back into the update map.
+- The `max` reasoning level is honoured everywhere in the fork: it appears in the Telegram `/thinking` menu, ranks above `xhigh` in adaptive thinking, and is forwarded to subagent runs.
+- Fork release binaries now carry `cmd.CommitSHA`, so build provenance is no longer empty.
+
+### Internal
+
+- Catalog parity is now a test, not a habit: `internal/i18n` compares every locale's key set against English, and the web package does the same for its namespaces. Both record today's known gaps in a baseline so a new gap fails while translations catch up.
+- `scripts/sync-upstream.sh` reproduces the merge shape (conflicts plus files changed on both sides) without touching any branch.
+- `verify-completeness.py` proves the merge kept every upstream line and every fork file.
+
 ## Unreleased
 
 ### Added
@@ -203,6 +254,20 @@ All notable changes to GoClaw are documented here. For full documentation, see [
   variant), and each opens with a mandatory authorization gate restricting use
   to requester-owned or explicitly authorized targets.
 
+- **Task detail dialog shows the full task UUID with one-click copy** — the
+  short identifier (`T-015-cc8e`) carries only the last four hex characters of
+  the UUID, while the agent-facing `team_tasks` tool and RPCs take the full
+  UUID, so a human had no way to name a task to the lead from the dashboard.
+
+- **Dashboard can cancel and retry stuck team tasks** — new WS RPCs
+  `teams.tasks.cancel` (any task not yet completed/cancelled; optional reason is
+  posted as a comment) and `teams.tasks.retry` (stale / failed / cancelled /
+  in_review, and blocked tasks that nothing blocks any more; a human comment is
+  required and is both posted on the task and appended to the assignment prompt).
+  Task detail dialog gets Retry and Cancel buttons. Previously these transitions
+  were reachable only through the lead agent's `team_tasks` tool, so a task that
+  ended up blocked or stale could not be recovered from the UI (#506).
+
 - **Behavior UX sidecar delivery overrides** — Adds sidecar-generated Quick
   Acknowledgement and Intermediate Replies with provider/model, timeout, token,
   and char caps. Effective config resolves Channel > Agent > Workspace, with
@@ -262,6 +327,41 @@ All notable changes to GoClaw are documented here. For full documentation, see [
   for provider-first model selection.
 
 ### Fixed
+
+- **Anthropic model picker lists every model, not only the first 20** — the
+  models request used the API's default page size and never followed
+  `has_more` / `after_id`. It now asks for 1000 per page and follows the cursor
+  (bounded to 20 pages); a failure on a later page keeps the models already
+  fetched.
+
+- **Queued agent runs no longer inherit the context of the session's first request (#1662)** — a run
+  that waited behind an active one started from the context of the first `Enqueue` of that
+  session. It got that request's team dispatch tracker, so the team create lock taken by
+  `team_tasks` `list`/`search` was never released (all later calls for that team and chat
+  blocked forever) and tasks it created were never dispatched; if that context was cancelled,
+  the run was cancelled too. Each run now derives from the context of its own `Enqueue`.
+
+- **Media tools work again for `claude_cli` agents and `/v1/tools/invoke` (#1649)** —
+  `read_image`, `read_audio` and `read_video` failed with `agent budget wiring
+  error: missing agent_context_window,agent_max_tokens` because the MCP bridge
+  middleware and the `/v1/tools/invoke` handler never put the agent's context
+  window and max tokens into the tool context. Both now start from the default
+  budget and overwrite it from the agent row, and log a warning when the agent
+  lookup returns an error. Subagents spawned through the bridge now inherit the calling
+  agent's context window instead of the default.
+
+- **Channel reload no longer hangs after a failed channel start (#1627)** —
+  `PendingHistory.StopFlusher` waited on the flush goroutine's `stopped`
+  channel even when `StartFlusher` had never run. Telegram starts its flusher
+  only after `getMe` and long polling succeed, so a Telegram instance whose
+  `Start()` failed (network down at boot) blocked `InstanceLoader.Reload`
+  forever inside `Stop()` with the loader mutex held — every later channel
+  save from the dashboard queued silently behind it and only a process
+  restart recovered. The same wait sat in `LoadInstanceByID`, loader `Stop`
+  and the timed-out-start cleanup path. `StopFlusher` now returns immediately
+  when the flusher was never started and is idempotent (`sync.Once` around
+  `close(stopCh)`, so a second `Stop()` no longer panics with
+  `close of closed channel`); `StartFlusher` spawns at most one loop.
 
 - **Quick Acknowledgement generated mode** — Generated acknowledgements now use
   the sidecar delivery generator instead of always falling back to fixed

@@ -28,14 +28,19 @@ Xem [`README.md`](README.md) → **Quick Start**: one-liner install (`curl | bas
 
 ## Quy trình merge từ upstream (thủ công)
 
-Khi upstream có thay đổi hay, tôi chủ động merge (không có auto-sync):
+Fork và upstream không chung git history, nên `git merge upstream/dev` không
+dùng được: không có merge base. Mỗi lần sync phải dựng base tổng hợp theo từng
+file rồi merge qua base đó.
 
 ```bash
-git fetch upstream
-git merge upstream/dev            # hoặc nhánh muốn merge
-# giải quyết conflict nếu có
-git push origin <branch>
+scripts/sync-upstream.sh --base <tag đã hấp thụ> --target <tag mới>
+# script in ra danh sách xung đột + file cả hai bên cùng sửa, không commit gì
+git checkout -B merge-upstream-<version> <fork-ref>
+git merge --no-ff <upstream-synth-commit>
 ```
+
+Quy trình đầy đủ, gồm chọn base, cách resolve theo từng nhóm file, cách kiểm
+completeness và bảng ánh xạ migration: [`docs/upstream-sync-runbook.md`](docs/upstream-sync-runbook.md).
 
 Remote:
 - `origin`   → `github.com/qkhalk/goclaw` (repo này)

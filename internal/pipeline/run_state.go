@@ -44,6 +44,8 @@ type RunState struct {
 	Iteration int
 	RunID     string
 	ExitCode  StageResult
+	// StopReason explains a run stopped by the pipeline instead of the model (empty otherwise).
+	StopReason string
 
 	// resuming marks a checkpoint-restored state. It disables setup-stage
 	// rebuilds that would clobber restored messages/workspace/substates.
@@ -285,6 +287,7 @@ func (rs *RunState) BuildResult() *RunResult {
 		BlockReplies:   rs.Observe.BlockReplies,
 		LastBlockReply: rs.Observe.LastBlockReply,
 		Calls:          rs.Calls,
+		StopReason:     rs.StopReason,
 	}
 }
 

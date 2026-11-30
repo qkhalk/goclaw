@@ -16,10 +16,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 )
 
 // defaultTestDSN matches the pgvector test container in the README.
@@ -51,16 +49,10 @@ func TestDB(t *testing.T, migrationsDir string) *sql.DB {
 			sharedDBErr = err
 			return
 		}
-		m, err := migrate.New("file://"+migrationsDir, dsn)
-		if err != nil {
+		if err := forkmigrations.Up(dsn, migrationsDir); err != nil {
 			sharedDBErr = err
 			return
 		}
-		if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-			sharedDBErr = err
-			return
-		}
-		m.Close()
 		sharedDB = db
 	})
 	if sharedDBErr != nil {

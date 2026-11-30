@@ -101,6 +101,10 @@ func (s *stubSubagentTaskStore) UpdateStatus(_ context.Context, root, id uuid.UU
 	return nil
 }
 
+func (s *stubSubagentTaskStore) ListDelegationsByChat(context.Context, uuid.UUID, string) ([]store.SubagentTaskData, error) {
+	return nil, nil
+}
+
 func (s *stubSubagentTaskStore) ListByParent(_ context.Context, root uuid.UUID, status string, includeArchived bool) ([]store.SubagentTaskData, error) {
 	s.listOpts = append(s.listOpts, listCall{root: root, status: status, withArc: includeArchived})
 	return s.listed, nil

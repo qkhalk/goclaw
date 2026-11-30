@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/spf13/cobra"
 
 	"github.com/nextlevelbuilder/goclaw/internal/config"
 	"github.com/nextlevelbuilder/goclaw/internal/upgrade"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 	"github.com/nextlevelbuilder/goclaw/pkg/protocol"
 )
 
@@ -45,7 +45,7 @@ func runUpgradeStatus() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	fmt.Printf("  App version:     %s (protocol %d)\n", Version, protocol.ProtocolVersion)
+	fmt.Printf("  App version:     %s%s (protocol %d)\n", Version, commitSuffix(), protocol.ProtocolVersion)
 
 	if cfg.Database.PostgresDSN == "" {
 		fmt.Println("  Database:        NOT CONFIGURED (set GOCLAW_POSTGRES_DSN)")
@@ -63,8 +63,8 @@ func runUpgradeStatus() error {
 		return fmt.Errorf("check schema: %w", err)
 	}
 
-	fmt.Printf("  Schema current:  %d\n", s.CurrentVersion)
-	fmt.Printf("  Schema required: %d\n", s.RequiredVersion)
+	fmt.Printf("  Schema current:  %d (fork %d)\n", s.CurrentVersion, s.ForkVersion)
+	fmt.Printf("  Schema required: %d (fork %d)\n", s.RequiredVersion, s.RequiredForkVersion)
 
 	if s.Dirty {
 		fmt.Println("  Status:          DIRTY (failed migration)")
@@ -73,12 +73,16 @@ func runUpgradeStatus() error {
 		return nil
 	}
 
-	if s.Compatible {
+	switch {
+	case s.Compatible:
 		fmt.Println("  Status:          UP TO DATE")
-	} else if s.CurrentVersion > s.RequiredVersion {
+	case s.NeedsConversion:
+		fmt.Println("  Status:          PRE-SPLIT LEDGER (needs conversion)")
+	case s.CurrentVersion > s.RequiredVersion || s.ForkVersion > s.RequiredForkVersion:
 		fmt.Println("  Status:          BINARY TOO OLD")
-	} else {
-		fmt.Printf("  Status:          UPGRADE NEEDED (%d -> %d)\n", s.CurrentVersion, s.RequiredVersion)
+	default:
+		fmt.Printf("  Status:          UPGRADE NEEDED (%d/%d -> %d/%d)\n",
+			s.CurrentVersion, s.ForkVersion, s.RequiredVersion, s.RequiredForkVersion)
 	}
 
 	// Check pending data hooks.
@@ -92,7 +96,7 @@ func runUpgradeStatus() error {
 		}
 	}
 
-	if s.NeedsMigration {
+	if s.NeedsMigration || s.NeedsConversion {
 		fmt.Println()
 		fmt.Println("  Run 'goclaw upgrade' to apply all pending changes.")
 	}
@@ -124,21 +128,29 @@ func runUpgrade(dryRun bool) error {
 		return fmt.Errorf("check schema: %w", err)
 	}
 
-	fmt.Printf("  App version:     %s (protocol %d)\n", Version, protocol.ProtocolVersion)
-	fmt.Printf("  Schema current:  %d\n", s.CurrentVersion)
-	fmt.Printf("  Schema required: %d\n", s.RequiredVersion)
+	fmt.Printf("  App version:     %s%s (protocol %d)\n", Version, commitSuffix(), protocol.ProtocolVersion)
+	fmt.Printf("  Schema current:  %d (fork %d)\n", s.CurrentVersion, s.ForkVersion)
+	fmt.Printf("  Schema required: %d (fork %d)\n", s.RequiredVersion, s.RequiredForkVersion)
 	fmt.Println()
 
 	if s.Dirty {
 		fmt.Print(upgrade.FormatError(s))
 		return ErrUpgradeFailed
 	}
-	if s.CurrentVersion > s.RequiredVersion {
+	if s.NeedsConversion {
+		fmt.Printf("  Converting the pre-split migration ledger (version %d)\n", s.CurrentVersion)
+	}
+	// A pre-split database sits past the required version by design; only a ledger
+	// that is genuinely ahead of this binary blocks the upgrade.
+	if !s.NeedsConversion && (s.CurrentVersion > s.RequiredVersion || s.ForkVersion > s.RequiredForkVersion) {
 		fmt.Print(upgrade.FormatError(s))
 		return ErrUpgradeFailed
 	}
 
 	if dryRun {
+		if s.NeedsConversion {
+			fmt.Printf("  Would convert the pre-split migration ledger (version %d)\n", s.CurrentVersion)
+		}
 		if s.NeedsMigration {
 			fmt.Printf("  Would apply SQL migrations: v%d -> v%d\n", s.CurrentVersion, s.RequiredVersion)
 		} else {
@@ -160,20 +172,17 @@ func runUpgrade(dryRun bool) error {
 	}
 
 	// Apply SQL migrations.
-	if s.NeedsMigration {
+	if s.NeedsConversion || s.NeedsMigration {
 		fmt.Print("  Applying SQL migrations... ")
-		m, err := newMigrator(dsn)
-		if err != nil {
-			return fmt.Errorf("create migrator: %w", err)
+		if err := prepareLedger(context.Background(), dsn); err != nil {
+			fmt.Println("FAILED")
+			return fmt.Errorf("convert migration ledger: %w", err)
 		}
-		defer m.Close()
-
-		if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		if err := forkmigrations.Up(dsn, resolveMigrationsDir()); err != nil {
 			fmt.Println("FAILED")
 			return fmt.Errorf("migrate up: %w", err)
 		}
-		v, _, _ := m.Version()
-		fmt.Printf("OK (v%d -> v%d)\n", s.CurrentVersion, v)
+		fmt.Println("OK")
 	} else {
 		fmt.Println("  SQL schema is up to date.")
 	}
@@ -234,18 +243,14 @@ func checkSchemaOrAutoUpgrade(dsn string) error {
 	if os.Getenv("GOCLAW_AUTO_UPGRADE") == "true" {
 		slog.Info("auto-upgrade: applying migrations", "from", s.CurrentVersion, "to", s.RequiredVersion)
 
-		m, mErr := newMigrator(dsn)
-		if mErr != nil {
-			return fmt.Errorf("auto-upgrade: create migrator: %w", mErr)
+		if err := prepareLedger(context.Background(), dsn); err != nil {
+			return fmt.Errorf("auto-upgrade: convert migration ledger: %w", err)
 		}
-		defer m.Close()
-
-		if mErr := m.Up(); mErr != nil && !errors.Is(mErr, migrate.ErrNoChange) {
-			return fmt.Errorf("auto-upgrade: migrate up: %w", mErr)
+		if err := forkmigrations.Up(dsn, resolveMigrationsDir()); err != nil {
+			return fmt.Errorf("auto-upgrade: migrate up: %w", err)
 		}
 
-		v, _, _ := m.Version()
-		slog.Info("auto-upgrade: SQL migrations applied", "version", v)
+		slog.Info("auto-upgrade: SQL migrations applied")
 
 		// Run data hooks.
 		count, hErr := upgrade.RunPendingHooks(context.Background(), db)

@@ -9,11 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/nextlevelbuilder/goclaw/internal/upgrade/forkmigrations"
 
 	"github.com/nextlevelbuilder/goclaw/internal/config"
 	"github.com/nextlevelbuilder/goclaw/internal/security"
@@ -51,16 +49,10 @@ func testDB(t *testing.T) *sql.DB {
 		}
 
 		// Run migrations once for the entire test run.
-		m, err := migrate.New("file://../../migrations", dsn)
-		if err != nil {
+		if err := forkmigrations.Up(dsn, "../../migrations"); err != nil {
 			sharedDBErr = err
 			return
 		}
-		if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-			sharedDBErr = err
-			return
-		}
-		m.Close()
 
 		// Initialize pg package's sqlx wrapper. Without this, any store
 		// method that uses pkgSqlxDB.SelectContext panics on nil deref if

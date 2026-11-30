@@ -117,7 +117,7 @@ func newCloudFilesFixture(t *testing.T) *cloudFilesFixture {
 			Scopes: scopes, Status: "active", Shared: shared,
 		}
 	}
-	accounts.add(newAcct("alice", false, `["`+cloudWriteScope+`"]`))  // own, writable grant
+	accounts.add(newAcct("alice", false, `["`+cloudWriteScope+`"]`)) // own, writable grant
 	accounts.add(newAcct("alice", false, `["`+cloudReadScope+`"]`))  // own, read-only grant
 	accounts.add(newAcct("carol", true, `["`+cloudWriteScope+`"]`))  // carol's shared account
 	accounts.add(newAcct("alice", false, `["`+cloudWriteScope+`"]`)) // transfer source
@@ -291,7 +291,10 @@ func TestCloudFilesOwnerHappyGuards(t *testing.T) {
 	acct := f.accountID(t, "alice", false, cloudWriteScope)
 
 	t.Run("json writes", func(t *testing.T) {
-		cases := []struct{ name, method, target string; body any }{
+		cases := []struct {
+			name, method, target string
+			body                 any
+		}{
 			{"mkdir", "POST", "/v1/cloud/accounts/" + acct + "/folders", map[string]string{"path": "docs"}},
 			{"move", "PATCH", "/v1/cloud/accounts/" + acct + "/files", map[string]string{"from": "a.txt", "to": "b/b.txt"}},
 			{"copy", "POST", "/v1/cloud/accounts/" + acct + "/files/copy", map[string]string{"from": "a.txt", "to": "c.txt"}},
@@ -329,7 +332,10 @@ func TestCloudFilesMemberDownloadAllowed(t *testing.T) {
 func TestCloudFilesPathTraversal400(t *testing.T) {
 	f := newCloudFilesFixture(t)
 	acct := f.accountID(t, "alice", false, cloudWriteScope)
-	cases := []struct{ name, method, target string; body any }{
+	cases := []struct {
+		name, method, target string
+		body                 any
+	}{
 		{"mkdir", "POST", "/v1/cloud/accounts/" + acct + "/folders", map[string]string{"path": "../etc"}},
 		{"move-from", "PATCH", "/v1/cloud/accounts/" + acct + "/files", map[string]string{"from": "a/../b", "to": "c"}},
 		{"copy-to", "POST", "/v1/cloud/accounts/" + acct + "/files/copy", map[string]string{"from": "a", "to": "..\\x"}},

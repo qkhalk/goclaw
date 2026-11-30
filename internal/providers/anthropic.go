@@ -180,12 +180,18 @@ func (p *AnthropicProvider) Chat(ctx context.Context, req ChatRequest) (*ChatRes
 		}
 		defer respBody.Close()
 
+		raw, err := io.ReadAll(respBody)
+		if err != nil {
+			return nil, fmt.Errorf("anthropic: read response: %w", err)
+		}
 		var parsed anthropicResponse
-		if err := json.NewDecoder(respBody).Decode(&parsed); err != nil {
+		if err := json.Unmarshal(raw, &parsed); err != nil {
 			return nil, fmt.Errorf("anthropic: decode response: %w", err)
 		}
 
-		return p.parseResponse(&parsed), nil
+		result := p.parseResponse(&parsed)
+		preserveAnthropicToolContent(result, raw)
+		return result, nil
 	})
 	// Reliability observation after the full retry cycle settles.
 	if err != nil {
@@ -228,15 +234,14 @@ func (p *AnthropicProvider) doRequest(ctx context.Context, body any) (io.ReadClo
 	httpReq.Header.Set("anthropic-version", anthropicAPIVersion)
 
 	// Beta features are comma-merged into one anthropic-beta header. OAuth
-	// requests always carry the OAuth beta; thinking adds its own.
+	// requests always carry the OAuth beta. Legacy manual thinking still needs the
+	// interleaved-thinking beta; adaptive thinking (Claude 4.7+ / Claude 5) does not.
 	var betas []string
 	if p.tokenSource != nil {
 		betas = append(betas, AnthropicOAuthBeta)
 	}
-	if bodyMap, ok := body.(map[string]any); ok {
-		if _, hasThinking := bodyMap["thinking"]; hasThinking {
-			betas = append(betas, "interleaved-thinking-2025-05-14")
-		}
+	if bodyMap, ok := body.(map[string]any); ok && anthropicManualThinking(bodyMap) {
+		betas = append(betas, "interleaved-thinking-2025-05-14")
 	}
 	if len(betas) > 0 {
 		httpReq.Header.Set("anthropic-beta", strings.Join(betas, ","))
@@ -292,7 +297,7 @@ func (p *AnthropicProvider) parseResponse(resp *anthropicResponse) *ChatResponse
 	switch resp.StopReason {
 	case "tool_use":
 		result.FinishReason = "tool_calls"
-	case "max_tokens":
+	case "max_tokens", "model_context_window_exceeded":
 		result.FinishReason = "length"
 	default:
 		result.FinishReason = "stop"
@@ -309,14 +314,26 @@ func (p *AnthropicProvider) parseResponse(resp *anthropicResponse) *ChatResponse
 		result.Usage.ThinkingTokens = thinkingChars / 4
 	}
 
-	// Preserve raw content blocks for tool use passback
-	if len(result.ToolCalls) > 0 {
-		if b, err := json.Marshal(resp.Content); err == nil {
-			result.RawAssistantContent = b
-		}
-	}
-
 	return result
+}
+
+// preserveAnthropicToolContent keeps the provider's content array for tool-loop
+// passback. Re-encoding anthropicContentBlock drops an empty thinking string
+// (json omitempty). Adaptive thinking returns that empty string, and the next
+// request fails with "thinking.thinking: Field required" when the field is absent.
+func preserveAnthropicToolContent(result *ChatResponse, raw []byte) {
+	if result == nil || len(result.ToolCalls) == 0 || len(raw) == 0 {
+		return
+	}
+	var envelope struct {
+		Content []json.RawMessage `json:"content"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || len(envelope.Content) == 0 {
+		return
+	}
+	if b, err := json.Marshal(envelope.Content); err == nil {
+		result.RawAssistantContent = b
+	}
 }
 
 // --- Anthropic API types (internal) ---

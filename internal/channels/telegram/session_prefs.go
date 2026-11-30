@@ -124,7 +124,7 @@ func (c *Channel) chatPrefsValue(ctx context.Context, sessionKey, metaKey string
 // thinkingLevelList is the user-facing menu of accepted levels (single source
 // of truth for the accepted values is providers.NormalizeReasoningEffort plus
 // the "adaptive" sentinel, mirroring gateway thinkingOverrideFor).
-var thinkingLevelList = []string{"off", "minimal", "low", "medium", "high", "xhigh", "auto", "adaptive"}
+var thinkingLevelList = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max", "auto", "adaptive"}
 
 // normalizeThinkingLevel maps a /thinking argument to a persisted override:
 // a standard effort level or "adaptive" passes through; "none" is rejected

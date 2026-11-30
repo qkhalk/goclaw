@@ -541,10 +541,10 @@ func (h *TracesHandler) handleRunEvents(w http.ResponseWriter, r *http.Request) 
 		items = filterTimelineItemsByUser(items, callerID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"run_id":    runID,
-		"after":     opts.AfterSeq,
-		"items":     items,
-		"limit":     opts.Limit,
+		"run_id":     runID,
+		"after":      opts.AfterSeq,
+		"items":      items,
+		"limit":      opts.Limit,
 		"next_after": nextTimelineAfter(items, opts.AfterSeq),
 	})
 }

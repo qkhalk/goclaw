@@ -52,6 +52,8 @@ func (s *ContextStage) Execute(ctx context.Context, state *RunState) error {
 			SessionID: state.Input.SessionKey,
 			TenantID:  store.TenantIDFromContext(ctx),
 			AgentID:   store.AgentIDFromContext(ctx),
+			SenderID:  state.Input.SenderID,
+			UserID:    state.Input.UserID,
 			RawInput:  state.Input.Message,
 			HookEvent: hooks.EventSessionStart,
 		})
@@ -65,6 +67,8 @@ func (s *ContextStage) Execute(ctx context.Context, state *RunState) error {
 		SessionID: state.Input.SessionKey,
 		TenantID:  store.TenantIDFromContext(ctx),
 		AgentID:   store.AgentIDFromContext(ctx),
+		SenderID:  state.Input.SenderID,
+		UserID:    state.Input.UserID,
 		RawInput:  state.Input.Message,
 		HookEvent: hooks.EventUserPromptSubmit,
 	}); r.Decision == hooks.DecisionBlock {
@@ -179,18 +183,14 @@ func (s *ContextStage) Execute(ctx context.Context, state *RunState) error {
 		}
 	}
 
-	// 8. Compute overhead tokens via TokenCounter (replaces heuristic estimateOverhead).
+	// 8. Compute overhead tokens (system prompt + tool schemas) so PruneStage's
+	// budget shrinks correctly when tools are large. Uses the request guard's
+	// BudgetCounter when wired, falling back to TokenCounter.
 	// Runs LAST — AFTER EnrichMedia, InjectReminders, and AutoInject — so the count
 	// reflects the FINAL system prompt, including the L0 memory section appended by
 	// AutoInject. Counting before AutoInject under-counts OverheadTokens and lets
-	// PruneStage budget overestimate available history capacity. Reminders land in
-	// history (not the system prompt), so PruneStage's history counter accounts for
-	// them separately against the history budget. Includes system-prompt tokens +
-	// tool-schema tokens so the budget shrinks correctly when tools are large.
-	if s.deps.TokenCounter != nil {
-		system := state.Messages.System()
-		overhead := s.deps.TokenCounter.CountMessages(state.Model, []providers.Message{system})
-		overhead += s.deps.TokenCounter.CountToolSchemas(state.Model, state.Think.Tools)
+	// PruneStage budget overestimate available history capacity.
+	if overhead, ok := budgetOverheadTokens(s.deps, state.Model, state.Messages.System(), state.Think.Tools); ok {
 		state.Context.OverheadTokens = overhead
 	}
 

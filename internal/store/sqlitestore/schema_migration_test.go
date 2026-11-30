@@ -397,7 +397,16 @@ func openTestDBAtVersion(t *testing.T, targetVersion int) *sql.DB {
 		db.Exec(`ALTER TABLE vault_documents DROP COLUMN chat_id`)
 	}
 
-	// Set version back to target.
-	db.Exec("UPDATE schema_version SET version = ?", targetVersion)
+	// Set version back to target. Past legacyFirstForkPatch the target lives in the
+	// fork chain, so rewind both ledgers to the equivalent split-layout pair;
+	// otherwise EnsureSchema would find the fork ledger already at its head and
+	// skip the patch chain entirely.
+	if targetVersion >= legacyFirstForkPatch {
+		upstream, fork := planForkConversion(targetVersion)
+		db.Exec("UPDATE schema_version SET version = ?", upstream)
+		db.Exec("UPDATE fork_schema_version SET version = ?", fork)
+	} else {
+		db.Exec("UPDATE schema_version SET version = ?", targetVersion)
+	}
 	return db
 }

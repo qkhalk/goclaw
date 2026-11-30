@@ -68,6 +68,10 @@ func (f *fakeSubagentTaskStore) UpdateStatus(_ context.Context, _, _ uuid.UUID, 
 	return nil
 }
 
+func (f *fakeSubagentTaskStore) ListDelegationsByChat(context.Context, uuid.UUID, string) ([]store.SubagentTaskData, error) {
+	return nil, nil
+}
+
 func (f *fakeSubagentTaskStore) ListByParent(_ context.Context, rootAgentID uuid.UUID, statusFilter string, includeArchived bool) ([]store.SubagentTaskData, error) {
 	if f.listErr != nil {
 		return nil, f.listErr
