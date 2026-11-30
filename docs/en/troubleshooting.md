@@ -112,10 +112,10 @@ per-run metadata in the chat activity indicator.
 The web UI language is set from the selector in the top bar and stored
 locally; supported UI locales are en, vi, zh, ko, ru. If entries appear as
 raw keys, hard-refresh the page to reload the locale bundles. The backend
-message catalog (agent replies, system messages) supports en, vi, zh — the
-locale reaches the backend via the WebSocket `connect` parameter or the HTTP
-`Accept-Language` header, so a missing header can make replies fall back to
-English.
+message catalog (agent replies, system messages) uses the same five locales
+and falls back to English for a missing key — the locale reaches the backend
+via the WebSocket `connect` parameter or the HTTP `Accept-Language` header,
+so a missing header can make replies fall back to English.
 
 ## Installation and startup
 

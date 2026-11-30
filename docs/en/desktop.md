@@ -92,7 +92,7 @@ make desktop-dmg VERSION=0.1.0     # .dmg installer (macOS only)
 `-wal` and `-shm` files) from the data directory and restarts the app with a
 fresh database. Workspace files are not removed. If the app misbehaves after a
 failed upgrade, this is the fastest way back to a clean state — see
-[Troubleshooting](../troubleshooting).
+[Troubleshooting](./troubleshooting).
 
 ## Where to go next
 

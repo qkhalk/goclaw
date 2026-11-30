@@ -13,7 +13,7 @@ Go duy nhất** bao gồm:
 Triển khai chuẩn lưu mọi thứ trong **PostgreSQL 18 với pgvector** (SQL thuần
 qua `database/sql` + pgx/v5, không ORM). Bản desktop biên dịch cùng runtime
 đó với build tag `sqliteonly` trên một store SQLite nhúng — xem
-[Desktop](../desktop).
+[Desktop](./desktop).
 
 | Tầng | Công nghệ |
 |------|-----------|
@@ -130,7 +130,7 @@ session.
   multi-tenancy, kênh, tìm kiếm vector, trình cài phụ thuộc.
 - **Lite** — preset desktop: 5 agent, 1 team / 5 thành viên, chỉ tìm kiếm
   FTS, không đồ thị tri thức, không RBAC. Danh sách đầy đủ trong
-  [Desktop](../desktop).
+  [Desktop](./desktop).
 
 `GET /v1/edition` (không cần xác thực) báo bản edition đang hoạt động để UI
 thích ứng.
@@ -146,7 +146,7 @@ thích ứng.
 - **Giao thức WebSocket** — request đầu tiên trên một kết nối phải là
   `connect` (auth + locale); sau đó các frame `req` gọi RPC method và server
   đẩy các frame `event` (delta streaming, event vòng đời). Mọi tham số là
-  camelCase, phản chiếu tag `json` của Go. Xem [HTTP API](../api/http) cho
+  camelCase, phản chiếu tag `json` của Go. Xem [HTTP API](./api/http) cho
   bề mặt REST.
 - **Provider** — Anthropic, tương thích OpenAI, DashScope, Vertex AI, Codex
   CLI và nhiều hơn nữa, nằm sau một interface adapter duy nhất với model
@@ -155,13 +155,14 @@ thích ứng.
 - **Bảo mật** — rate limiting, input guard chỉ phát hiện, CORS, shell deny
   pattern, chống SSRF, ngăn path traversal, và Docker sandbox cho code không
   tin cậy. Event bảo mật log dưới dạng `slog.Warn("security.*")`.
-- **Bản địa hóa** — catalog backend với `i18n.T(locale, key, args...)`
-  (en/vi/zh); web UI có sẵn en, vi, zh, ko, ru. Locale được truyền qua tham
-  số `connect` của WS hoặc header HTTP `Accept-Language`.
+- **Bản địa hóa** — catalog backend với `i18n.T(locale, key, args...)` phủ
+  cùng bộ locale như web UI (en, vi, zh, ko, ru; key thiếu sẽ rơi về tiếng
+  Anh, xem `internal/i18n`). Locale được truyền qua tham số `connect` của WS
+  hoặc header HTTP `Accept-Language`.
 
 ## Bước tiếp theo
 
-- [Agents](../features/agents) — loại agent, context file, subagent
-- [Skills](../features/skills) — nạp SKILL.md và chợ skill
-- [Kênh Telegram](../channels/telegram) — kênh hoàn thiện nhất
-- [Xử lý sự cố](../troubleshooting) — chẩn đoán vấn đề routing và reasoning
+- [Agents](./features/agents) — loại agent, context file, subagent
+- [Skills](./features/skills) — nạp SKILL.md và chợ skill
+- [Kênh Telegram](./channels/telegram) — kênh hoàn thiện nhất
+- [Xử lý sự cố](./troubleshooting) — chẩn đoán vấn đề routing và reasoning

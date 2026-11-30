@@ -1,0 +1,47 @@
+# 44 file xung đột thật (merge 3 chiều, base per-file, upstream beta.250)
+# sinh ngày 30/11/2026 bằng git merge thật trong bản clone tạm
+# cột: số_hunk  file
+  6  internal/agent/skill_slash_commands_test.go
+  3  internal/store/provider_store.go
+  3  internal/pipeline/think_stage.go
+  3  cmd/gateway_agents.go
+  2  ui/web/src/pages/nodes/nodes-page.tsx
+  2  internal/usage/caps/service_test.go
+  2  internal/tools/web_search.go
+  2  internal/providers/anthropic.go
+  2  internal/agent/skill_slash_command_matching.go
+  2  README.md
+  1  ui/web/src/types/provider.ts
+  1  ui/web/src/i18n/locales/zh/nodes.json
+  1  ui/web/src/i18n/locales/vi/nodes.json
+  1  ui/web/src/i18n/locales/ru/nodes.json
+  1  ui/web/src/i18n/locales/ko/nodes.json
+  1  ui/web/src/i18n/locales/en/nodes.json
+  1  internal/upgrade/version.go
+  1  internal/store/subagent_store.go
+  1  internal/scheduler/queue.go
+  1  internal/providers/openai_request.go
+  1  internal/providers/ollama.go
+  1  internal/pipeline/prune_stage.go
+  1  internal/pipeline/pipeline.go
+  1  internal/pipeline/context_stage.go
+  1  internal/permissions/policy_test.go
+  1  internal/i18n/keys.go
+  1  internal/i18n/catalog_zh.go
+  1  internal/i18n/catalog_vi.go
+  1  internal/i18n/catalog_en.go
+  1  internal/http/tools_invoke.go
+  1  internal/http/providers_test.go
+  1  internal/http/providers.go
+  1  internal/http/agents.go
+  1  internal/gateway/router_test.go
+  1  internal/config/config_channels.go
+  1  internal/config/config.go
+  1  internal/agent/loop_types.go
+  1  internal/agent/loop_run.go
+  1  docs/project-changelog.md
+  1  docs/14-skills-runtime.md
+  1  cmd/gateway_subagent_announce_queue_test.go
+  1  cmd/auth.go
+  1  Dockerfile
+  1  CHANGELOG.md

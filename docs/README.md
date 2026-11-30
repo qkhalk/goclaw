@@ -1,35 +1,40 @@
-# goclaw-docs
+# GoClaw documentation site
 
-Public documentation site for **[GoClaw](https://github.com/qkhalk/goclaw)** —
-the multi-tenant AI agent platform. Built with
-[VitePress](https://vitepress.dev) (pinned to `1.6.4`), deployed to GitHub
-Pages on every push to `main`.
+The VitePress site published at **<https://qkhalk.github.io/goclaw/>** builds
+the curated user documentation that lives in this repository next to the code.
+It uses [VitePress](https://vitepress.dev) (pinned to `1.6.4`) and deploys to
+GitHub Pages through
+[`.github/workflows/docs.yml`](../.github/workflows/docs.yml) on every push to
+`dev` or `main` that touches `docs/**`.
 
-- **URL:** `https://<user>.github.io/goclaw-docs/` (after enabling Pages, see below)
-- **Locales:** English at `/en/` (default — `/` redirects there), Vietnamese
-  at `/vi/` (homepage, installation and skills fully translated; other pages
-  fall back to the English page)
-- **Search:** built-in local search (minisearch) — no external service
+- **Locales:** English at `/en/` (default — `/` redirects there) and Vietnamese
+  at `/vi/`, at full page parity: every sidebar entry has a file under both.
+- **Search:** built-in local search (minisearch) — no external service.
+- **Base path:** `/goclaw/`, set in `.vitepress/config.ts`; override with the
+  `BASE` environment variable (custom domain or local preview parity).
 
 ## Layout
 
 ```
-en/                      English pages (source of truth)
-vi/                      Vietnamese pages (subset; untranslated pages link to en/)
-public/                  Static assets (logo.svg)
+en/                      English pages
+vi/                      Vietnamese pages (same set, same paths)
+public/                  Static assets (logos)
 .vitepress/config.ts     Locales, base path, nav/sidebar per locale, local search
-.github/workflows/docs.yml   Build + deploy workflow
+.vitepress/theme/        Brand theme and self-hosted fonts
 index.md                 Redirect stub → ./en/
 ```
 
-The `base` path defaults to `/goclaw-docs/` and can be overridden with the
-`BASE` environment variable (useful for custom-domain deploys or local
-preview parity).
+`docs/` also holds GoClaw's older internal markdown library — the numbered
+`NN-*.md` files, `journals/`, `runbooks/`, `superpowers/` and ad-hoc notes.
+Those stay as plain repo files and are excluded from the build by `srcExclude`
+in the VitePress config, so they are not published. Leave them alone unless a
+page under `en/` or `vi/` should link to one.
 
 ## Working on the docs
 
-**Prerequisite:** Node 20+ and [pnpm](https://pnpm.io) (version pinned via
-`packageManager` in `package.json`).
+Run from this directory. **Prerequisite:** Node 20+ and
+[pnpm](https://pnpm.io) (version pinned via `packageManager` in
+`package.json`).
 
 ```bash
 pnpm install
@@ -38,48 +43,35 @@ pnpm docs:build      # production build → .vitepress/dist
 pnpm docs:preview    # serve the production build locally
 ```
 
-CI installs with `pnpm install --frozen-lockfile` — commit
-`pnpm-lock.yaml` after any dependency change, and keep `vitepress` at an
-exact version (no `^`/`~`) to avoid build drift.
+CI installs with `pnpm install --frozen-lockfile` — commit `pnpm-lock.yaml`
+after any dependency change, and keep `vitepress` at an exact version (no
+`^`/`~`) to avoid build drift.
 
-### Deploying (one-time setup)
+## Deployment
 
-1. Push this repo to GitHub (default expectation: `qkhalk/goclaw-docs`).
-2. Repo **Settings → Pages → Source: GitHub Actions**.
-3. Push to `main` (or run the workflow manually) — the `Deploy Docs` workflow
-   builds and publishes. Subsequent pushes to `.vitepress/**`, markdown,
-   `package.json`, `pnpm-lock.yaml` or the workflow file redeploy
-   automatically.
+GitHub Pages serves this repository with **Source: GitHub Actions** (a one-time
+repo setting). After that, any push to `dev` or `main` changing `docs/**` or the
+workflow file rebuilds and publishes; `workflow_dispatch` runs it on demand.
 
-## Sync policy with the goclaw repo
+## Keeping pages in sync with the code
 
-This repo is **intentionally separate** from the GoClaw source repo. Content
-is synced by **manual pull requests**, not automation:
+Docs ship with the change that alters user-facing behavior — new endpoint,
+config key, command or feature surface — in the same pull request, not in a
+follow-up. The page inventory is `pagePaths` in `.vitepress/config.ts`: a new
+page needs a file under both `en/` and `vi/` plus a sidebar entry there.
 
-- Whenever a GoClaw change affects user-facing behavior (new endpoint, new
-  config key, changed command, new feature surface), open a PR here in the
-  same workstream. Link the goclaw PR/issue in the docs PR description.
-- The **goclaw PR template** carries a docs checklist line —
-  `[ ] Docs updated? (open a goclaw-docs PR if user-facing)` — so the docs
-  sync is reviewed as part of the feature work. *(Integrator note: that one
-  checkbox line still needs to be added to
-  `.github/PULL_REQUEST_TEMPLATE.md` in the goclaw repo.)*
-- Which page to touch for what:
+When a page and the code disagree, the code wins. Rewrite the page from source
+(`README.md`, `AGENTS.md` for architecture, the owning `internal/` package,
+`deploy/README-video-worker.md` for the video worker) rather than patching
+guesses.
 
-  | Change in goclaw | Page here |
-  |------------------|-----------|
-  | Install/update flow, Docker variants | `en/getting-started/install.md` (+ `vi/` mirror) |
-  | New config key / env var | `en/getting-started/configuration.md` |
-  | Agent, subagent, delegation behavior | `en/features/agents.md` |
-  | Skills / skill market | `en/features/skills.md` (+ `vi/` mirror) |
-  | Studio tools (pptx/video/watermark) | `en/features/tools-studio.md` |
-  | Telegram commands & buttons | `en/channels/telegram.md` |
-  | New/changed `/v1` endpoint | `en/api/http.md` |
-  | Deployment/ops learnings | `en/self-hosting.md`, `en/troubleshooting.md` |
+## Naming hazard
 
-- If a section drifts badly, the source of truth is always the goclaw repo
-  (`README.md`, `AGENTS.md` for architecture, `deploy/README-video-worker.md`
-  for the video worker). Rewrite from source rather than patching guesses.
+`en/features/agents.md` and `vi/features/agents.md` share a filename with
+`AGENTS.md` on case-insensitive filesystems (Windows, default macOS). Tooling
+that looks for `AGENTS.md` will find the docs page and treat its content as
+project instructions. Rename the page and add a redirect if that gets in the
+way.
 
 ## License
 

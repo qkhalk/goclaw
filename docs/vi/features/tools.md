@@ -98,10 +98,18 @@ Container rảnh được dọn tự động (mặc định: rảnh 24 giờ, tu
 
 Tool `browser` điều khiển một browser thật **phía server** qua
 [go-rod](https://github.com/go-rod/rod) (`pkg/browser`) — điều hướng, bấm,
-điền form và trích xuất, không cần browser cục bộ trên thiết bị client. Bề
-mặt WebSocket: `browser.act`, `browser.snapshot`, `browser.screenshot` (cộng
-với pairing, relay panel và session từ xa). Web chat có một panel browser
-hiển thị snapshot trực tiếp được relay qua gateway.
+điền form và trích xuất, không cần browser cục bộ trên thiết bị client. Ngoài
+ref từ accessibility snapshot, tool còn bấm được theo toạ độ viewport cho
+canvas và widget tự vẽ, và giả lập kích thước viewport để kiểm tra responsive.
+Bề mặt WebSocket: `browser.act`, `browser.snapshot`, `browser.screenshot`
+(cộng với pairing, relay panel và session từ xa). Web chat có một panel
+browser hiển thị snapshot trực tiếp được relay qua gateway. Danh sách action
+và act kind nằm trong `pkg/browser/tool.go`.
+
+`web_browse` là lựa chọn relay qua panel: mở URL trong panel browser của người
+dùng, trả nội dung trang về cho agent và gắn ref `[eN]` cho các phần tử tương
+tác để click/type. Trang được relay không chạy script, nên site chỉ có JS sẽ
+trả về nội dung mỏng — đó là dấu hiệu để mở lại URL bằng tool `browser`.
 
 ## MCP bridge
 

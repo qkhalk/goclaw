@@ -13,7 +13,7 @@ that contains:
 The standard deployment stores everything in **PostgreSQL 18 with pgvector**
 (raw SQL over `database/sql` + pgx/v5, no ORM). The desktop build compiles the
 same runtime with the `sqliteonly` build tag against an embedded SQLite store
-— see [Desktop](../desktop).
+— see [Desktop](./desktop).
 
 | Layer | Technology |
 |-------|------------|
@@ -129,7 +129,7 @@ ordering.
 - **Standard** — PostgreSQL server, all features: knowledge graph, RBAC,
   multi-tenancy, channels, vector search, dependency installers.
 - **Lite** — the desktop preset: 5 agents, 1 team / 5 members, FTS-only
-  search, no knowledge graph, no RBAC. Full list in [Desktop](../desktop).
+  search, no knowledge graph, no RBAC. Full list in [Desktop](./desktop).
 
 `GET /v1/edition` (no auth) reports the active edition so the UI can adapt.
 
@@ -145,7 +145,7 @@ ordering.
   `connect` (auth + locale); then `req` frames invoke RPC methods and the
   server pushes `event` frames (streaming deltas, lifecycle events). All
   params are camelCase, mirroring Go `json` tags. See
-  [HTTP API](../api/http) for the REST surface.
+  [HTTP API](./api/http) for the REST surface.
 - **Providers** — Anthropic, OpenAI-compatible, DashScope, Vertex AI, Codex
   CLI and more behind a single adapter interface with a forward-compatible
   model registry; API keys are AES-256-GCM encrypted in the `llm_providers`
@@ -154,12 +154,13 @@ ordering.
   patterns, SSRF protection, path traversal prevention, and a Docker sandbox
   for untrusted code. Security events log as `slog.Warn("security.*")`.
 - **Localization** — backend catalog with `i18n.T(locale, key, args...)`
-  (en/vi/zh); the web UI ships en, vi, zh, ko, ru. Locale arrives via the WS
+  covering the same locales as the web UI (en, vi, zh, ko, ru; a missing key
+  falls back to English, see `internal/i18n`). Locale arrives via the WS
   `connect` param or the HTTP `Accept-Language` header.
 
 ## Where to go next
 
-- [Agents](../features/agents) — agent types, context files, subagents
-- [Skills](../features/skills) — SKILL.md loading and the Skill Market
-- [Telegram channel](../channels/telegram) — the most complete channel surface
-- [Troubleshooting](../troubleshooting) — diagnosing routing and reasoning issues
+- [Agents](./features/agents) — agent types, context files, subagents
+- [Skills](./features/skills) — SKILL.md loading and the Skill Market
+- [Telegram channel](./channels/telegram) — the most complete channel surface
+- [Troubleshooting](./troubleshooting) — diagnosing routing and reasoning issues

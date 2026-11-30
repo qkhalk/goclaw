@@ -98,10 +98,18 @@ Idle containers are pruned automatically (default: idle 24 h, max age 7 days).
 The `browser` tool drives a real browser **server-side** via
 [go-rod](https://github.com/go-rod/rod) (`pkg/browser`) — navigation,
 clicking, form fills and extraction, with no local browser needed on the
-client device. WebSocket surface: `browser.act`, `browser.snapshot`,
+client device. Beyond accessibility-snapshot refs it can click viewport
+coordinates for canvas and custom-drawn widgets, and emulate a viewport size
+for responsive checks. WebSocket surface: `browser.act`, `browser.snapshot`,
 `browser.screenshot` (plus pairing, panel relay and remote sessions). The web
 chat includes a browser panel that renders live snapshots relayed through the
-gateway.
+gateway. The action and act-kind lists are owned by `pkg/browser/tool.go`.
+
+`web_browse` is the panel-relayed alternative: it opens a URL in the user's
+browser panel, returns the page to the agent and tags interactive elements
+with `[eN]` refs for click/type. The relayed page never executes scripts, so
+JS-only sites come back thin — that is the signal to re-open the URL with the
+`browser` tool.
 
 ## MCP bridge
 

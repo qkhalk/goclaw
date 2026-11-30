@@ -22,7 +22,7 @@ scope của nó). Quản lý chúng qua các endpoint `/v1/api-keys` (list, crea
 revoke) hoặc web UI.
 
 Các endpoint nhạy cảm ngôn ngữ tôn trọng header `Accept-Language` (en, vi,
-zh).
+zh, ko, ru).
 
 ## Các endpoint chính
 

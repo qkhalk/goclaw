@@ -112,10 +112,10 @@ theo từng lượt chạy trong chỉ báo hoạt động của chat.
 Ngôn ngữ web UI được đặt từ bộ chọn trên thanh trên cùng và lưu cục bộ; các
 locale UI được hỗ trợ là en, vi, zh, ko, ru. Nếu các mục hiện dưới dạng key
 thô, hãy hard-refresh trang để tải lại bundle locale. Catalog thông điệp
-backend (câu trả lời của agent, message hệ thống) hỗ trợ en, vi, zh — locale
-đến backend qua tham số `connect` của WebSocket hoặc header HTTP
-`Accept-Language`, nên thiếu header có thể khiến câu trả lời rơi về tiếng
-Anh.
+backend (câu trả lời của agent, message hệ thống) dùng cùng năm locale đó và
+rơi về tiếng Anh khi thiếu key — locale đến backend qua tham số `connect`
+của WebSocket hoặc header HTTP `Accept-Language`, nên thiếu header có thể
+khiến câu trả lời rơi về tiếng Anh.
 
 ## Cài đặt và khởi động
 

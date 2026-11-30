@@ -21,4 +21,4 @@ Mark N/A with a one-line reason.
 
 ## Docs
 
-- [ ] Docs updated? (open a goclaw-docs PR if user-facing)
+- [ ] Docs updated? (`docs/en` + `docs/vi` pages in this PR if user-facing)

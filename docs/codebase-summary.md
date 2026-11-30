@@ -111,9 +111,8 @@ old clients see flat keys; new clients see the full params blob.
 Backend validation errors use `i18n.T(locale, key, args...)` pattern.
 Locale is extracted from `Accept-Language` HTTP header by `enrichContext` middleware.
 
-UI param labels/help text live in:
-- `ui/web/src/i18n/locales/{en,vi,zh}/tts.json`
-- `ui/desktop/frontend/src/i18n/locales/{en,vi,zh}/tts.json`
+UI param labels/help text live in each app's `src/i18n/locales/<locale>/tts.json`,
+one directory per supported locale (`ui/web` and `ui/desktop/frontend`).
 
 Parity enforced by `ui/web/src/__tests__/i18n-tts-key-parity.test.ts` (vitest).
 

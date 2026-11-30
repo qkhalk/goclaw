@@ -92,7 +92,7 @@ make desktop-dmg VERSION=0.1.0     # .dmg installer (macOS only)
 và `-shm`) khỏi thư mục dữ liệu và khởi động lại ứng dụng với một database
 mới tinh. File trong workspace không bị xóa. Nếu ứng dụng có hành vi lạ sau
 một lần nâng cấp thất bại, đây là cách nhanh nhất để trở về trạng thái sạch —
-xem [Xử lý sự cố](../troubleshooting).
+xem [Xử lý sự cố](./troubleshooting).
 
 ## Bước tiếp theo
 

@@ -20,7 +20,7 @@ API keys are `goclaw_`-prefixed, stored SHA-256-hashed, and carry scoped
 permissions (each key resolves to a role derived from its scopes). Manage
 them via the `/v1/api-keys` endpoints (list, create, revoke) or the web UI.
 
-Locale-sensitive endpoints honor the `Accept-Language` header (en, vi, zh).
+Locale-sensitive endpoints honor the `Accept-Language` header (en, vi, zh, ko, ru).
 
 ## Main endpoints
 
