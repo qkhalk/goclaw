@@ -229,7 +229,6 @@ func subagentCancelScope(task *store.SubagentTaskData) tools.TaskScope {
 // exist:
 //
 //	wireSubagentMethods(cfg, server, pgStores.Agents, pgStores.SubagentTasks, subagentMgr)
-
 func wireSubagentMethods(
 	cfg *config.Config,
 	server *gateway.Server,

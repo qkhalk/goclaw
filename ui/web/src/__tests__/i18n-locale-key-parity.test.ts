@@ -68,15 +68,17 @@ function missingKeys(locale: string, namespace: string, reference: Set<string>):
 
 function computeGaps(): Record<string, Record<string, string[]>> {
   const gaps: Record<string, Record<string, string[]>> = {};
-  const namespaceList = namespaces(REFERENCE_LOCALE);
+  const references = namespaces(REFERENCE_LOCALE).map(
+    (namespace): [string, Set<string>] => [
+      namespace,
+      new Set(collectLeafPaths(readJson(resolve(LOCALES_DIR, REFERENCE_LOCALE, namespace)))),
+    ],
+  );
 
   for (const locale of LOCALES) {
     if (locale === REFERENCE_LOCALE) continue;
     const perNamespace: Record<string, string[]> = {};
-    for (const namespace of namespaceList) {
-      const reference = new Set(
-        collectLeafPaths(readJson(resolve(LOCALES_DIR, REFERENCE_LOCALE, namespace))),
-      );
+    for (const [namespace, reference] of references) {
       const missing = missingKeys(locale, namespace, reference);
       if (missing.length > 0) perNamespace[namespace] = missing;
     }
@@ -87,6 +89,11 @@ function computeGaps(): Record<string, Record<string, string[]>> {
 
 function loadBaseline(): Record<string, Record<string, string[]>> {
   return JSON.parse(readFileSync(BASELINE_PATH, "utf-8")) as Record<string, Record<string, string[]>>;
+}
+
+function summarize(locale: string, namespace: string, keys: string[]): string {
+  const listed = keys.slice(0, 8).join(", ");
+  return `${locale}/${namespace}: ${listed}${keys.length > 8 ? `, ... (${keys.length} total)` : ""}`;
 }
 
 describe("i18n locale key parity", () => {
@@ -109,7 +116,7 @@ describe("i18n locale key parity", () => {
         const known = new Set(baseline[locale]?.[namespace] ?? []);
         const fresh = missing.filter((key) => !known.has(key));
         if (fresh.length > 0) {
-          regressions.push(`${locale}/${namespace}: ${fresh.slice(0, 8).join(", ")}${fresh.length > 8 ? `, ... (${fresh.length} total)` : ""}`);
+          regressions.push(summarize(locale, namespace, fresh));
         }
       }
     }
@@ -126,7 +133,7 @@ describe("i18n locale key parity", () => {
         const missing = new Set(gaps[locale]?.[namespace] ?? []);
         const fixed = known.filter((key) => !missing.has(key));
         if (fixed.length > 0) {
-          stale.push(`${locale}/${namespace}: ${fixed.slice(0, 8).join(", ")}${fixed.length > 8 ? `, ... (${fixed.length} total)` : ""}`);
+          stale.push(summarize(locale, namespace, fixed));
         }
       }
     }

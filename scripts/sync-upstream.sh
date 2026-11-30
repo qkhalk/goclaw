@@ -88,14 +88,9 @@ IDX=$(mktemp -u "${TMPDIR:-/tmp}/goclaw-sync-base.XXXXXX")
 trap 'rm -f "$IDX"' EXIT
 export GIT_INDEX_FILE="$IDX"
 git read-tree "${BASE_COMMIT}^{tree}"
-if [ "${#OVERRIDES[@]}" -gt 0 ]; then
-    info=""
-    for path in "${OVERRIDES[@]}"; do
-        sha=$(git rev-parse "${TARGET_COMMIT}:${path}")
-        info+="100644 ${sha}	${path}"$'\n'
-    done
-    printf '%s' "$info" | git update-index --index-info
-fi
+for path in "${OVERRIDES[@]}"; do
+    printf '100644 %s\t%s\n' "$(git rev-parse "${TARGET_COMMIT}:${path}")" "$path"
+done | git update-index --index-info
 BASE_TREE=$(git write-tree)
 unset GIT_INDEX_FILE
 

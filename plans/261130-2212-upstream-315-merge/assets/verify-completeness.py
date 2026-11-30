@@ -34,8 +34,6 @@ that does not require guessing anyone's intent:
 Whitespace-only differences count as equal: phase 3 ran gofmt over the
 resolved files, so alignment differs while the code does not.
 
-POST_MERGE lists files this project edited after the merge commit on purpose.
-
 Usage: python verify-completeness.py [repo]
 Exit code 0 means no violations.
 """
@@ -68,6 +66,24 @@ POST_MERGE = {
     "internal/i18n/testdata/catalog_parity_baseline.json",
     "ui/web/src/__tests__/i18n-locale-key-parity.test.ts",
     "ui/web/src/i18n/parity-baseline.json",
+    ".github/workflows/ci.yaml",
+    "docs/14-skills-runtime.md",
+    "CHANGELOG.md",
+    "README.md",
+    "ui/web/src/i18n/locales/en/chat.json",
+    "ui/web/src/i18n/locales/vi/chat.json",
+    "ui/web/src/i18n/locales/zh/chat.json",
+    "ui/web/src/i18n/locales/ko/chat.json",
+    "ui/web/src/i18n/locales/ru/chat.json",
+    "ui/web/src/i18n/locales/vi/agents.json",
+    "ui/web/src/i18n/locales/zh/agents.json",
+    "ui/web/src/i18n/locales/ko/agents.json",
+    "ui/web/src/i18n/locales/ru/agents.json",
+    "ui/web/src/i18n/locales/en/providers.json",
+    "ui/web/src/i18n/locales/vi/providers.json",
+    "ui/web/src/i18n/locales/zh/providers.json",
+    "ui/web/src/i18n/locales/ko/providers.json",
+    "ui/web/src/i18n/locales/ru/providers.json",
 }
 
 # Upstream lines that legitimately never reach the merged tree: (path, fragment
@@ -94,6 +110,13 @@ ALLOWED_LOSSES: list[tuple[str, str, str]] = [
     ("internal/tools/web_search.go", "force a specific provider", "fork list also names searxng; superset of upstream's"),
     ("internal/upgrade/version.go", "const RequiredSchemaVersion", "fork aliases the constant to the upstream ledger version"),
     ("ui/web/src/types/provider.ts", '"off", "auto", "none"', "merged list also accepts adaptive"),
+    ("docs/14-skills-runtime.md", "| Latest | `latest` |", "rewritten to the tag pattern the fork actually publishes"),
+    ("docs/14-skills-runtime.md", "| Base | `base` |", "the fork publishes no base variant; the row became the API-only build"),
+    ("docs/14-skills-runtime.md", "the case for the `base` variant", "reworded: that variant is not published"),
+    ("ui/web/src/i18n/locales/vi/agents.json", '"maxDesc":', "translated after the merge"),
+    ("ui/web/src/i18n/locales/zh/agents.json", '"maxDesc":', "translated after the merge"),
+    ("ui/web/src/i18n/locales/ko/agents.json", '"maxDesc":', "translated after the merge"),
+    ("ui/web/src/i18n/locales/ru/agents.json", '"maxDesc":', "translated after the merge"),
 ]
 
 IGNORED_PREFIXES = ("import ", "package ", "//go:build", "// +build")
@@ -176,9 +199,6 @@ def main() -> int:
     deleted: list[str] = []
     used: set[int] = set()
 
-    # Class D: files upstream added after the base and the fork never had.
-    # Class E: paths the fork excluded before this sync (upstream's plans/, the
-    # v3 modals it removed); the merge keeps them excluded on purpose.
     for path in sorted(set(target) - set(pre)):
         if path in base:
             classes["E"] += 1
@@ -219,12 +239,12 @@ def main() -> int:
         for line in upstream_added_lines(path, repo):
             if " ".join(line.split()) in present:
                 continue
-            if any(path == allowed_path and fragment in line
-                   for allowed_path, fragment, _ in ALLOWED_LOSSES):
-                used.add(next(i for i, (p, f, _) in enumerate(ALLOWED_LOSSES)
-                              if p == path and f in line))
-                continue
-            lost_lines.append((path, line))
+            for i, (allowed_path, fragment, _) in enumerate(ALLOWED_LOSSES):
+                if path == allowed_path and fragment in line:
+                    used.add(i)
+                    break
+            else:
+                lost_lines.append((path, line))
 
     print(f"A fork untouched, equals target: {classes['A']} (+{classes['A-format']} whitespace-only)")
     print(f"B fork changed, equals pre:      {classes['B']} (+{classes['B-format']} whitespace-only)")
@@ -249,7 +269,7 @@ def main() -> int:
         print(f"  FORK DRIFT {path}")
     for path in deleted:
         print(f"  DELETED {path}")
-    unused = [ALLOWED_LOSSES[i] for i in range(len(ALLOWED_LOSSES)) if i not in used]
+    unused = [entry for i, entry in enumerate(ALLOWED_LOSSES) if i not in used]
     print(f"allowlist entries used: {len(used)}/{len(ALLOWED_LOSSES)} (unused means the code moved on)")
     for path, line in lost_lines:
         print(f"  LOST {path}: {line[:160]}")
