@@ -201,16 +201,6 @@ func registerAllMethods(server *gateway.Server, agents *agent.Router, sessStore 
 	return pairingMethods, heartbeatMethods, chatMethods, cfgPerms
 }
 
-// wireSubagentMethods wires the subagents.* WS surface (platform expansion
-// Phase 5) over the durable subagent task store, with live-run cancellation
-// delegated to the shared SubagentManager.
-//
-// Kept out of registerAllMethods (which has neither the subagent task store
-// nor the manager in scope), mirroring wireNodeRuntime's single-wiring-line
-// convention. Call once from the gateway setup after the manager and stores
-// exist:
-//
-//	wireSubagentMethods(cfg, server, pgStores.Agents, pgStores.SubagentTasks, subagentMgr)
 // subagentCancelScope builds the manager scope for a persisted task row.
 //
 // SubagentManager only cancels an in-memory task whose origin session matches
@@ -228,6 +218,17 @@ func subagentCancelScope(task *store.SubagentTaskData) tools.TaskScope {
 	}
 	return scope
 }
+
+// wireSubagentMethods wires the subagents.* WS surface (platform expansion
+// Phase 5) over the durable subagent task store, with live-run cancellation
+// delegated to the shared SubagentManager.
+//
+// Kept out of registerAllMethods (which has neither the subagent task store
+// nor the manager in scope), mirroring wireNodeRuntime's single-wiring-line
+// convention. Call once from the gateway setup after the manager and stores
+// exist:
+//
+//	wireSubagentMethods(cfg, server, pgStores.Agents, pgStores.SubagentTasks, subagentMgr)
 
 func wireSubagentMethods(
 	cfg *config.Config,

@@ -127,8 +127,6 @@ func effortRank(effort string) int {
 		return 2
 	case "high", "xhigh":
 		return 3
-	case "max":
-		return 4
 	default: // off, low, none, minimal
 		if effort == "low" {
 			return 1

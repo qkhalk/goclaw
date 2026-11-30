@@ -166,7 +166,8 @@
     "low": "Thấp",
     "medium": "Vừa",
     "high": "Cao",
-    "xhigh": "Siêu cao"
+    "xhigh": "Siêu cao",
+    "max": "Max"
   },
   "console": {
     "button": "Bảng điều khiển"

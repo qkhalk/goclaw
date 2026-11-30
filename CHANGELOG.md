@@ -44,7 +44,7 @@ sync procedure is now scripted and documented in
 
 - `subagents.cancel` cancels the live run again: the manager scope now carries the task's origin session, which upstream made mandatory. Previously the handler marked the row cancelled while the run kept executing.
 - Provider settings persist again on update: the handler writes the marshaled JSON back into the update map.
-- The `max` reasoning level is honoured everywhere in the fork: it appears in the Telegram `/thinking` menu, ranks above `xhigh` in adaptive thinking, and is forwarded to subagent runs.
+- The `max` reasoning level is honoured where a user can pick it: it appears in the Telegram `/thinking` menu and the composer, and is forwarded to subagent runs.
 - Fork release binaries now carry `cmd.CommitSHA`, so build provenance is no longer empty.
 
 ### Internal

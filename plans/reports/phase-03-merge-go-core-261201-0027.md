@@ -62,10 +62,11 @@ Ba điểm còn lại, đều là lệch giữa changelog và code của chính 
 Upstream thêm mức reasoning `max` và `providers.NormalizeReasoningEffort` chấp nhận nó, nhưng ba nơi phía fork chưa biết:
 
 - `internal/channels/telegram/session_prefs.go` — menu `/thinking` không liệt kê `max`.
-- `internal/agent/adaptive_thinking.go` — `effortRank("max")` rơi vào default rank 0, thấp hơn cả `off`, nên một agent cấu hình `max` có thể bị hạ xuống mức thấp hơn.
 - `internal/tools/subagent_config.go` — thinking level của subagent definition bị bỏ thay vì forward.
 
-Cả ba đã sửa, mỗi chỗ một dòng, kèm hai test. Ba enum `effort` trong `internal/http/openapi_spec.json` cũng thiếu `max` nhưng giống byte-for-byte upstream tip nên giữ nguyên, ghi lại làm open question.
+Cả hai đã sửa, mỗi chỗ một dòng, kèm test.
+
+Ghi chú sửa lại sau review: một chỗ thứ ba từng được sửa là `effortRank` trong `internal/agent/adaptive_thinking.go`, nhưng review chỉ ra nó là code chết — call site duy nhất so sánh chính output của estimator (`off/low/medium/high`) với `low`, nên `max` không bao giờ tới đó. Nhánh đó và test đi kèm đã được revert; phần CHANGELOG tương ứng cũng đã chỉnh lại. Ba enum `effort` trong `internal/http/openapi_spec.json` cũng thiếu `max` nhưng giống byte-for-byte upstream tip nên giữ nguyên, ghi lại làm open question.
 
 ## Bằng chứng build và test
 

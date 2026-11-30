@@ -166,7 +166,8 @@
     "low": "Low",
     "medium": "Medium",
     "high": "High",
-    "xhigh": "Ultra"
+    "xhigh": "Ultra",
+    "max": "Max"
   },
   "console": {
     "button": "Console"

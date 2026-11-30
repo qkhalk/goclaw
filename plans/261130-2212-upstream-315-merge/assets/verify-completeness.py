@@ -22,6 +22,14 @@ that does not require guessing anyone's intent:
                             contain every line upstream added. Lines that are
                             genuinely gone are listed in ALLOWED_LINES with the
                             reason (the fork replaced that code on purpose).
+  D  absent from base+pre  upstream added the file after the base, so head must
+                            contain it. A file present but edited is reported as
+                            an adaptation: a new upstream file sometimes has to
+                            call the fork's signatures. Skipping this class hid
+                            a dropped new upstream file until it was added.
+  E  absent from pre only  the path existed at the base and the fork already
+                            excluded it (upstream's own plans/, the v3 modals it
+                            removed). Informational: excluded by design.
 
 Whitespace-only differences count as equal: phase 3 ran gofmt over the
 resolved files, so alignment differs while the code does not.
@@ -162,9 +170,24 @@ def main() -> int:
     silent_gaps: list[str] = []
     fork_drift: list[str] = []
     lost_lines: list[tuple[str, str]] = []
-    classes = {"A": 0, "A-format": 0, "B": 0, "B-format": 0, "C": 0}
+    missing_additions: list[str] = []
+    adapted: list[str] = []
+    classes = {"A": 0, "A-format": 0, "B": 0, "B-format": 0, "C": 0, "D": 0, "E": 0}
     deleted: list[str] = []
     used: set[int] = set()
+
+    # Class D: files upstream added after the base and the fork never had.
+    # Class E: paths the fork excluded before this sync (upstream's plans/, the
+    # v3 modals it removed); the merge keeps them excluded on purpose.
+    for path in sorted(set(target) - set(pre)):
+        if path in base:
+            classes["E"] += 1
+            continue
+        classes["D"] += 1
+        if path not in head:
+            missing_additions.append(path)
+        elif head[path] != target[path]:
+            adapted.append(path)
 
     for path in sorted(set(pre) & set(base) & set(target)):
         head_hash = head.get(path)
@@ -205,13 +228,21 @@ def main() -> int:
 
     print(f"A fork untouched, equals target: {classes['A']} (+{classes['A-format']} whitespace-only)")
     print(f"B fork changed, equals pre:      {classes['B']} (+{classes['B-format']} whitespace-only)")
+    print(f"D upstream-added after base:     {classes['D']} (head must carry them)")
+    print(f"E excluded by the fork earlier:  {classes['E']} (kept excluded by design)")
     print(f"C both diverged:                 {classes['C']} "
           f"(recorded: {len(conflicts)} conflicts, {len(auto_merged)} auto-merged)")
     print(f"deleted in head: {len(deleted)}")
     print(f"silent gaps (A): {len(silent_gaps)}")
     print(f"fork drift (B): {len(fork_drift)}")
     print(f"upstream lines missing from head (C): {len(lost_lines)}")
+    print(f"upstream-added files missing from head (D): {len(missing_additions)}")
+    print(f"upstream-added files adapted by the fork (D): {len(adapted)}")
 
+    for path in missing_additions:
+        print(f"  MISSING ADDITION {path}")
+    for path in adapted:
+        print(f"  ADAPTED {path}")
     for path in silent_gaps:
         print(f"  SILENT GAP {path}")
     for path in fork_drift:
@@ -225,7 +256,7 @@ def main() -> int:
     for path, fragment, reason in unused:
         print(f"  STALE ALLOW {path}: {fragment} ({reason})")
 
-    return 0 if not silent_gaps and not fork_drift and not lost_lines and not deleted else 1
+    return 0 if not silent_gaps and not fork_drift and not lost_lines and not missing_additions and not deleted else 1
 
 
 if __name__ == "__main__":

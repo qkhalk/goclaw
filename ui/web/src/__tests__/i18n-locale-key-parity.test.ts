@@ -15,7 +15,7 @@
  * strings, not a runtime fallback.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -56,12 +56,13 @@ function namespaces(locale: string): string[] {
 /** Keys English defines in `namespace` that `locale` does not. */
 function missingKeys(locale: string, namespace: string, reference: Set<string>): string[] {
   const absPath = resolve(LOCALES_DIR, locale, namespace);
-  let present: Set<string>;
-  try {
-    present = new Set(collectLeafPaths(readJson(absPath)));
-  } catch {
+  if (!existsSync(absPath)) {
+    // A locale that ships no file for this namespace has no keys at all.
     return [WHOLE_NAMESPACE];
   }
+  // A file that exists but does not parse is a broken translation, not a
+  // missing namespace: let it throw so the run fails loudly.
+  const present = new Set(collectLeafPaths(readJson(absPath)));
   return [...reference].filter((key) => !present.has(key)).sort();
 }
 

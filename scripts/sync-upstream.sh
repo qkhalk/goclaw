@@ -76,6 +76,11 @@ FORK_COMMIT=$(git rev-parse "${FORK_REF}^{commit}")
 for path in ${OVERRIDES+"${OVERRIDES[@]}"}; do
     git cat-file -e "${TARGET_COMMIT}:${path}" 2>/dev/null ||
         die "--override path is not in ${TARGET_TAG}: ${path}"
+    # The override puts the target's blob in the base, which only helps when the
+    # fork has its own copy at that path. Without one the merge sees "ours
+    # deleted, theirs unchanged" and drops the file.
+    git cat-file -e "${FORK_COMMIT}:${path}" 2>/dev/null ||
+        die "--override path is not in ${FORK_REF}: ${path} (an override would delete it)"
 done
 
 # 1. Build the base tree: the old upstream tag, with overrides taken from target.
@@ -100,7 +105,18 @@ FORK_SYNTH=$(git commit-tree "${FORK_COMMIT}^{tree}" -p "$BASE_SYNTH" -m "sync f
 TARGET_SYNTH=$(git commit-tree "${TARGET_COMMIT}^{tree}" -p "$BASE_SYNTH" -m "sync target: ${TARGET_TAG}")
 
 # 3. Merge without touching anything: --write-tree only records objects.
-RESULT=$(git merge-tree --write-tree --name-only --no-messages "$FORK_SYNTH" "$TARGET_SYNTH" || true)
+#    Exit status is 0 for a clean merge, 1 when there are conflicts, and
+#    anything above that means merge-tree itself failed (git < 2.38, bad object).
+#    --no-messages keeps stdout to the tree id plus the conflicted paths; its
+#    informational section (auto-merge notes) would otherwise be interleaved.
+set +e
+RESULT=$(git merge-tree --write-tree --name-only --no-messages "$FORK_SYNTH" "$TARGET_SYNTH")
+MERGE_STATUS=$?
+set -e
+if [ "$MERGE_STATUS" -gt 1 ]; then
+    echo "sync-upstream: git merge-tree failed (status ${MERGE_STATUS}); git >= 2.38 is required" >&2
+    exit 3
+fi
 CONFLICT_LIST=$(printf '%s\n' "$RESULT" | tail -n +2 | sed '/^$/d')
 
 FORK_CHANGED=$(git diff --name-only "$BASE_COMMIT" "$FORK_COMMIT" | sort)
@@ -116,6 +132,7 @@ echo
 echo "base:   $BASE_TAG ($BASE_COMMIT) + ${#OVERRIDES[@]} override(s)"
 echo "fork:   $FORK_REF ($FORK_COMMIT)"
 echo "target: $TARGET_TAG ($TARGET_COMMIT)"
+echo "merge:  git merge --no-ff $TARGET_SYNTH   # target tree chained to the synthesized base"
 echo
 echo "${CONFLICT_COUNT} conflicted files"
 if [ "$CONFLICT_COUNT" -gt 0 ]; then

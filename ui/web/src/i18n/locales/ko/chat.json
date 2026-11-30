@@ -76,7 +76,8 @@
     "low": "낮음",
     "medium": "중간",
     "high": "높음",
-    "xhigh": "최대"
+    "xhigh": "최대",
+    "max": "Max"
   },
   "console": {
     "button": "콘솔"

@@ -359,8 +359,11 @@ func runMissionCronJob(sched *scheduler.Scheduler, cfg *config.Config, channelMg
 	case <-cronCtx.Done():
 		return nil, fmt.Errorf("mission cron job %s timed out after %s", job.Name, jobTimeout)
 	}
-	if outcome.Err != nil {
-		return nil, outcome.Err
+	// Same contract as the cron path: a pipeline stop leaves Err nil and records
+	// the reason in StopReason, so checking Err alone would report the budget
+	// notice as the mission's result and flip the mission back to active.
+	if err := outcome.Failure(); err != nil {
+		return nil, err
 	}
 
 	// A successfully ticked mission is active again (matching mission.resume).

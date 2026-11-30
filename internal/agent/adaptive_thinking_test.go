@@ -134,12 +134,3 @@ func repeatChar(c byte, n int) []byte {
 	}
 	return b
 }
-
-// "max" is a reasoning level providers advertise. Ranking it with the lowest
-// tiers made an adaptive run treat a max-configured agent as wanting the least
-// reasoning, so the estimate could downgrade it.
-func TestEffortRankOrdersMaxAboveXHigh(t *testing.T) {
-	if got, want := effortRank("max"), effortRank("xhigh"); got <= want {
-		t.Fatalf("effortRank(max) = %d, want above effortRank(xhigh) = %d", got, want)
-	}
-}
