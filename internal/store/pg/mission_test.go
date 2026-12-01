@@ -5,15 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"os"
 	"reflect"
 	"testing"
 
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/nextlevelbuilder/goclaw/internal/store"
 )
@@ -38,34 +33,7 @@ func missionMetadataEqual(t *testing.T, got, want []byte) bool {
 // port 5433).
 func missionTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skipf("TEST_DATABASE_URL not set; skipping PG mission store tests")
-	}
-
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Fatalf("open DB: %v", err)
-	}
-	if err := db.Ping(); err != nil {
-		db.Close()
-		t.Skipf("PG not reachable: %v", err)
-	}
-
-	m, err := migrate.New("file://../../../migrations", dsn)
-	if err != nil {
-		db.Close()
-		t.Fatalf("migrate.New: %v", err)
-	}
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		db.Close()
-		t.Fatalf("migrate up: %v", err)
-	}
-	m.Close()
-
-	InitSqlx(db)
-	t.Cleanup(func() { db.Close() })
-	return db
+	return openTestDB(t, "PG mission store tests")
 }
 
 // seedMissionTenant inserts a minimal tenant + agent row and registers cleanup.

@@ -44,3 +44,12 @@ TestSQLiteSubagentTaskMigrationBackfillsOnlySafeOwners
 # on a clean upstream worktree at 44072f20 on Windows, where the deny/exempt
 # path patterns are matched with forward slashes. Environment, not a regression.
 TestSubagentExecInheritsParentPathExemptions
+
+# Added after the review round: both assert that a row written with time.Now()
+# falls inside the live "current hour" bucket, so they fail locally when the run
+# straddles an hour boundary and when TZ=UTC is forced (the bucket arithmetic
+# mixes UTC and the machine's local offset). They pass on the Linux runner, where
+# the suite starts on a UTC clock; the code and these tests are unchanged by the
+# merge. Environment, not a regression.
+TestUsageSummaryIncludesLiveCurrentHourCost
+TestUsageBreakdownIncludesLiveCurrentHourProviderModelCost

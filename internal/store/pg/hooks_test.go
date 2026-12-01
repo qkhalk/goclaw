@@ -4,15 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/postgres"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
-	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/nextlevelbuilder/goclaw/internal/hooks"
 	"github.com/nextlevelbuilder/goclaw/internal/store"
@@ -22,34 +17,7 @@ import (
 
 func hooksTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skipf("TEST_DATABASE_URL not set; skipping PG hook store tests")
-	}
-
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Fatalf("open DB: %v", err)
-	}
-	if err := db.Ping(); err != nil {
-		db.Close()
-		t.Skipf("PG not reachable: %v", err)
-	}
-
-	m, err := migrate.New("file://../../../migrations", dsn)
-	if err != nil {
-		db.Close()
-		t.Fatalf("migrate.New: %v", err)
-	}
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		db.Close()
-		t.Fatalf("migrate up: %v", err)
-	}
-	m.Close()
-
-	InitSqlx(db)
-	t.Cleanup(func() { db.Close() })
-	return db
+	return openTestDB(t, "PG hook store tests")
 }
 
 // seedTenantAndAgent inserts minimal tenant + agent rows and registers cleanup.
