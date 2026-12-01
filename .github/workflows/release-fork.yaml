@@ -218,6 +218,11 @@ jobs:
     needs: version
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
+    # A QEMU-emulated multi-arch build occasionally stalls (the arm64 pnpm
+    # install has hung for hours), and the default 6h job timeout leaves the
+    # release half-published for that long. An hour covers a cold build with
+    # room to spare, so a stall fails the job and can be re-run instead.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
