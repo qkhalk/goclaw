@@ -47,3 +47,15 @@ Thêm `ui/web/src/i18n/locales/*/providers.json` vào `POST_MERGE` của script 
 ## Câu hỏi chưa chốt
 
 Tag `v5.1.0` đã publish trước các sửa lỗi review, nên binary đang phát hành vẫn còn lỗi mission cron. Cần chốt: cắt lại `v5.1.0` (workflow force-push tag, thay image đã publish), phát hành `v5.1.1`, hay để nguyên.
+
+## Sau khi publish: CI đỏ trên `dev` và image còn thiếu
+
+Hai việc phát sinh sau khi đẩy `dev`, cả hai đã xong.
+
+**CI đỏ từ sau merge.** Cả ba lần chạy CI trên `dev` (cbea2e73, c281f9f3, 906caaf5) fail ở job `go` → "Unit tests", 43 test `TestPG*` trong `internal/store/pg` báo `relation "agent_runs" does not exist` hoặc `column "warn_at_percent" ... does not exist`. Nguyên nhân: 5 helper test của các store tự gọi golang-migrate trên `migrations/` — sau khi tách ledger, thư mục đó chỉ còn chuỗi của upstream, còn bảng của fork nằm ở `migrations/fork/`, nên helper chạy trên schema dựng dở. Không có `TEST_DATABASE_URL` thì các test này skip, vì vậy lần quét local trước đó không thấy.
+
+Sửa ở `eb220dda`: gom 5 bản trùng thành một `openTestDB` gọi `forkmigrations.Up` — đúng entry point mà CLI, helper integration và `testutil.TestDB` đã dùng. Kiểm chứng trên database mới trong container test: 43 test fail trước, pass sau; toàn bộ `go test ./...` không còn fail nào ngoài baseline môi trường (thêm 2 test `TestUsage*LiveCurrentHour*` vào baseline — chúng so mốc "giờ hiện tại" nên lệch khi chạy vắt qua đầu giờ hoặc khi ép `TZ=UTC`, và pass trên runner Linux). CI xanh ở `eb220dda`.
+
+**Image `:v5.1.0` chưa từng được publish.** GHCR chỉ có `v5.1.0-full`; job docker của variant `latest` bị treo ở bước `Build and push`. Log của run bị huỷ cho thấy nó kẹt ở `[linux/arm64 web-builder] RUN pnpm install` dưới QEMU hơn 2 tiếng — không phải lỗi Dockerfile, chỉ là build arm64 chậm/treo. Thêm `timeout-minutes: 60` cho job này (`170b9516`) để một lần treo fail sau một giờ thay vì sáu. Dispatch lại: run `46546519662` xanh toàn bộ; GHCR giờ có `v5.1.0,fork` và `v5.1.0-full,fork-full`; tag `v5.1.0` trỏ `170b9516` với 5 binary + checksums.
+
+Lưu ý: workflow release ghi đè release notes bằng bản sinh từ commit subject, nên phần notes viết tay đã được khôi phục hai lần (`gh release edit --notes-file`). Bản đang dùng có thêm câu về `GOCLAW_SKIP_MIGRATION_BACKUP=1` và ghi chú bản cắt lại.
