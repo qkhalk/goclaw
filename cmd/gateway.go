@@ -1327,6 +1327,9 @@ func runGateway() {
 		server.Router().SetPermissionCache(permCache)
 		httpapi.InitTenantStore(pgStores.Tenants, msgBus)
 		httpapi.InitOwnerIDs(cfg.Gateway.OwnerIDs)
+
+		// Bootstrap/repair owner memberships in the master tenant (idempotent).
+		ensureOwnerTenantMemberships(ctx, pgStores.Tenants, cfg.Gateway.OwnerIDs)
 	}
 
 	// Wire lifecycle: config-reload subscribers, consumer, task recovery, shutdown, server start.
