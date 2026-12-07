@@ -351,8 +351,16 @@ func (m *TenantsMethods) handleMine(ctx context.Context, client *gateway.Client,
 		Status string `json:"status"`
 	}
 
-	// Owner: return all tenants with "owner" role
-	if client.IsOwner() {
+	// Owner / cross-tenant admin: return all tenants. These callers are not
+	// required to hold explicit tenant_users memberships — e.g. a
+	// gateway-token login whose user id is the local operator identity
+	// ("system") has no membership row and would otherwise be locked out of
+	// the dashboard with "no access to any tenant".
+	if client.IsOwner() || permissions.HasMinRole(client.Role(), permissions.RoleAdmin) {
+		role := "owner"
+		if !client.IsOwner() {
+			role = string(permissions.RoleAdmin)
+		}
 		tenants, err := m.tenantStore.ListTenants(ctx)
 		if err != nil {
 			slog.Error("tenants.mine failed (cross-tenant)", "error", err)
@@ -361,7 +369,7 @@ func (m *TenantsMethods) handleMine(ctx context.Context, client *gateway.Client,
 		}
 		entries := make([]tenantEntry, len(tenants))
 		for i, t := range tenants {
-			entries[i] = tenantEntry{ID: t.ID.String(), Name: t.Name, Slug: t.Slug, Role: "owner", Status: t.Status}
+			entries[i] = tenantEntry{ID: t.ID.String(), Name: t.Name, Slug: t.Slug, Role: role, Status: t.Status}
 		}
 		client.SendResponse(protocol.NewOKResponse(req.ID, map[string]any{"tenants": entries}))
 		return
