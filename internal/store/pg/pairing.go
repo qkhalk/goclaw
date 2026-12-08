@@ -98,6 +98,12 @@ func (s *PGPairingStore) ApprovePairing(ctx context.Context, code, approvedBy st
 
 	// Remove from pending
 	s.db.ExecContext(ctx, "DELETE FROM pairing_requests WHERE id = $1", reqID)
+	// Remove sibling pending requests for the same sender+channel — duplicates
+	// minted by per-connection senders or racing double-submits — so the
+	// approval UI stops listing stale codes for an already-paired device.
+	s.db.ExecContext(ctx,
+		"DELETE FROM pairing_requests WHERE sender_id = $1 AND channel = $2 AND tenant_id = $3 AND id <> $4",
+		senderID, channel, reqTenantID, reqID)
 
 	// Add to paired — use the request's tenant (the channel that initiated pairing)
 	now := time.Now()
@@ -129,14 +135,21 @@ func (s *PGPairingStore) ApprovePairing(ctx context.Context, code, approvedBy st
 }
 
 func (s *PGPairingStore) DenyPairing(ctx context.Context, code string) error {
-	// Code lookup is cross-tenant (random token)
-	result, err := s.db.ExecContext(ctx, "DELETE FROM pairing_requests WHERE code = $1", code)
+	// Code lookup is cross-tenant (random token). Also deny sibling pending
+	// requests for the same sender+channel so duplicates don't linger.
+	var reqID uuid.UUID
+	var senderID, channel string
+	var tenantID uuid.UUID
+	err := s.db.QueryRowContext(ctx,
+		"SELECT id, sender_id, channel, tenant_id FROM pairing_requests WHERE code = $1", code,
+	).Scan(&reqID, &senderID, &channel, &tenantID)
 	if err != nil {
-		return err
-	}
-	n, _ := result.RowsAffected()
-	if n == 0 {
 		return fmt.Errorf("pairing code %s not found or expired", code)
+	}
+	if _, err := s.db.ExecContext(ctx,
+		"DELETE FROM pairing_requests WHERE id = $1 OR (sender_id = $2 AND channel = $3 AND tenant_id = $4)",
+		reqID, senderID, channel, tenantID); err != nil {
+		return err
 	}
 	return nil
 }

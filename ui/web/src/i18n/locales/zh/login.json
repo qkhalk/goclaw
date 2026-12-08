@@ -12,6 +12,7 @@
     "connecting": "连接中...",
     "errorCannotConnect": "无法连接到 Gateway。",
     "errorConnectionLost": "连接断开，请重试。",
+    "errorExpired": "该配对码已过期，请重新申请。",
     "noTokenNeeded": "无需令牌。系统将生成配对码，由管理员批准。",
     "orRun": "或执行命令：",
     "requestAccess": "请求访问",

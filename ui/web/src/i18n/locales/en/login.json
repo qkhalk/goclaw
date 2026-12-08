@@ -29,6 +29,7 @@
     "requestAccess": "Request Access",
     "connecting": "Connecting...",
     "errorConnectionLost": "Connection lost. Please try again.",
+    "errorExpired": "This pairing code has expired. Request a new one.",
     "errorCannotConnect": "Could not connect to gateway.",
     "askAdmin": "Ask an admin to approve this code:",
     "orRun": "Or run:",
