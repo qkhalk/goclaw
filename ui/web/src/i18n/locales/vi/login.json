@@ -12,6 +12,7 @@
     "connecting": "Đang kết nối...",
     "errorCannotConnect": "Không thể kết nối đến gateway.",
     "errorConnectionLost": "Mất kết nối. Vui lòng thử lại.",
+    "errorExpired": "Mã pairing này đã hết hạn. Hãy yêu cầu mã mới.",
     "noTokenNeeded": "Không cần token. Mã ghép nối sẽ được tạo để quản trị viên phê duyệt.",
     "orRun": "Hoặc chạy:",
     "requestAccess": "Yêu cầu truy cập",

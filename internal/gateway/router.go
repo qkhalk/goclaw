@@ -337,7 +337,15 @@ func (r *MethodRouter) handleConnect(ctx context.Context, client *Client, req *p
 
 	// Path 3b: No token, no valid pairing → initiate browser pairing (if service available)
 	if ps != nil && params.Token == "" {
-		code, err := ps.RequestPairing(ctx, client.id, "browser", "", "default", nil)
+		// Prefer the client's stable sender (the login UI persists it in
+		// localStorage across reloads) so RequestPairing's sender dedup returns
+		// the SAME pending request and code on reconnect — client.id is fresh
+		// per connection and would mint a new pairing request every time.
+		sender := client.id
+		if params.SenderID != "" && IsValidSenderID(params.SenderID) {
+			sender = params.SenderID
+		}
+		code, err := ps.RequestPairing(ctx, sender, "browser", "", "default", nil)
 		if err != nil {
 			slog.Warn("browser pairing request failed", "error", err, "client", client.id)
 			// Fall through to viewer role
@@ -349,7 +357,7 @@ func (r *MethodRouter) handleConnect(ctx context.Context, client *Client, req *p
 				"protocol":     protocol.ProtocolVersion,
 				"status":       "pending_pairing",
 				"pairing_code": code,
-				"sender_id":    client.id,
+				"sender_id":    sender,
 				"server": map[string]any{
 					"name":    "goclaw",
 					"version": r.server.version,

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"regexp"
 
 	"github.com/nextlevelbuilder/goclaw/internal/bus"
 	"github.com/nextlevelbuilder/goclaw/internal/gateway"
@@ -14,13 +13,9 @@ import (
 	"github.com/nextlevelbuilder/goclaw/pkg/protocol"
 )
 
-var validSenderIDRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:@-]*$`)
-
-// isValidSenderID checks that a sender ID contains only safe characters.
-// Prevents log injection and bus event poisoning.
-func isValidSenderID(id string) bool {
-	return len(id) <= 128 && validSenderIDRe.MatchString(id)
-}
+// isValidSenderID forwards to the canonical gateway validator so the pairing
+// RPC methods and the WS connect path enforce the same sender rules.
+var isValidSenderID = gateway.IsValidSenderID
 
 // PairingApproveCallback is called after a pairing is approved.
 // channel is the channel name (e.g., "telegram"), chatID is the chat to notify,

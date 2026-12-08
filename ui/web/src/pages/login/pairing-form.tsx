@@ -6,7 +6,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Methods, PROTOCOL_VERSION } from "@/api/protocol";
 import { generateId } from "@/lib/utils";
+import { LOCAL_STORAGE_KEYS } from "@/lib/constants";
 import { pairingFormSchema, type PairingFormData } from "@/schemas/login.schema";
+
+// Stable per-browser pairing sender: persisted so reconnects reuse the SAME
+// pairing request (the gateway dedups pending requests by sender+channel)
+// instead of minting a fresh code on every page load.
+function getStableSenderID(): string {
+  const existing = localStorage.getItem(LOCAL_STORAGE_KEYS.SENDER_ID);
+  if (existing) return existing;
+  const id =
+    typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  localStorage.setItem(LOCAL_STORAGE_KEYS.SENDER_ID, id);
+  return id;
+}
 
 type PairingStatus = "idle" | "connecting" | "pending" | "approved";
 
@@ -20,6 +35,13 @@ export function PairingForm({ onApproved }: PairingFormProps) {
   const senderIDRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<PairingStatus>("idle");
+  // Mirror of `status` for WS callbacks (onclose/onmessage closures capture a
+  // stale value otherwise — the handlers are attached once per submit).
+  const statusRef = useRef<PairingStatus>("idle");
+  const setFormStatus = useCallback((s: PairingStatus) => {
+    statusRef.current = s;
+    setStatus(s);
+  }, []);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,17 +62,17 @@ export function PairingForm({ onApproved }: PairingFormProps) {
 
   const handleApproved = useCallback(
     (sid: string) => {
-      setStatus("approved");
+      setFormStatus("approved");
       if (pollRef.current) clearTimeout(pollRef.current);
       if (wsRef.current) wsRef.current.close();
       onApproved(sid, userId.trim());
     },
-    [userId, onApproved],
+    [userId, onApproved, setFormStatus],
   );
 
   const onValid = (data: PairingFormData) => {
     setError(null);
-    setStatus("connecting");
+    setFormStatus("connecting");
 
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl =
@@ -67,6 +89,7 @@ export function PairingForm({ onApproved }: PairingFormProps) {
           method: Methods.CONNECT,
           params: {
             user_id: data.userId.trim(),
+            sender_id: getStableSenderID(),
             protocolVersion: PROTOCOL_VERSION,
           },
         }),
@@ -98,8 +121,24 @@ export function PairingForm({ onApproved }: PairingFormProps) {
         setCode(payload.pairing_code as string);
         const sid = payload.sender_id as string;
         senderIDRef.current = sid;
-        setStatus("pending");
+        // Canonical: the gateway dedups by sender, so the returned sender
+        // (== the stable one we sent, once the gateway honors it) is the
+        // identity future reconnects must reuse.
+        localStorage.setItem(LOCAL_STORAGE_KEYS.SENDER_ID, sid);
+        setFormStatus("pending");
         startPolling(ws, sid);
+        return;
+      }
+
+      // Pending request expired (TTL) — reset so the user can request a fresh
+      // code instead of staring at a dead one forever.
+      if (payload.status === "expired" && statusRef.current === "pending") {
+        if (pollRef.current) clearTimeout(pollRef.current);
+        ws.close();
+        setFormStatus("idle");
+        setCode(null);
+        senderIDRef.current = null;
+        setError(t("pairing.errorExpired"));
         return;
       }
 
@@ -109,13 +148,13 @@ export function PairingForm({ onApproved }: PairingFormProps) {
     };
 
     ws.onclose = () => {
-      if (status === "pending") {
+      if (statusRef.current === "pending") {
         setError(t("pairing.errorConnectionLost"));
-        setStatus("idle");
+        setFormStatus("idle");
         setCode(null);
-      } else if (status === "connecting") {
+      } else if (statusRef.current === "connecting") {
         setError(t("pairing.errorCannotConnect"));
-        setStatus("idle");
+        setFormStatus("idle");
       }
     };
 
@@ -144,7 +183,7 @@ export function PairingForm({ onApproved }: PairingFormProps) {
     if (wsRef.current) wsRef.current.close();
     setCode(null);
     senderIDRef.current = null;
-    setStatus("idle");
+    setFormStatus("idle");
   }
 
   // Waiting for admin approval
