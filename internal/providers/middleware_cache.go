@@ -1,8 +1,12 @@
 package providers
 
-// CacheMiddleware injects OpenAI prompt caching params (prompt_cache_key,
-// prompt_cache_retention) for native OpenAI endpoints only.
-// Silently passes through for proxies and non-OpenAI providers.
+// CacheMiddleware injects OpenAI prompt caching params for endpoints that keep
+// an automatic prefix cache: native OpenAI, plus any proxy/gateway that declares
+// PromptCache (9router, LiteLLM, ...). prompt_cache_key is safe on those because
+// they either forward it upstream or ignore it.
+//
+// prompt_cache_retention stays native-only: it selects an OpenAI-specific
+// retention tier and proxies reject or misinterpret it.
 func CacheMiddleware(body map[string]any, cfg MiddlewareConfig) map[string]any {
 	cacheKey, hasKey := cfg.Options[OptPromptCacheKey]
 	retention, hasRetention := cfg.Options[OptPromptCacheRetention]
@@ -11,15 +15,17 @@ func CacheMiddleware(body map[string]any, cfg MiddlewareConfig) map[string]any {
 		return body // no cache options requested
 	}
 
-	// Only inject for native OpenAI endpoints
-	if !isOpenAINativeEndpoint(cfg.APIBase) {
+	native := isOpenAINativeEndpoint(cfg.APIBase)
+	if !native && !cfg.Caps.PromptCache {
 		return body
 	}
 
 	if hasKey {
 		body["prompt_cache_key"] = cacheKey
 	}
-	if hasRetention {
+	// Retention tiers are an OpenAI server feature; a proxy would only pass an
+	// unknown field upstream.
+	if hasRetention && native {
 		body["prompt_cache_retention"] = retention
 	}
 

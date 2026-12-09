@@ -448,6 +448,9 @@ func (h *ProvidersHandler) registerInMemory(p *store.LLMProviderData) providerRu
 	case store.ProviderAIMLAPI:
 		prov := providers.NewAIMLAPIProvider(p.Name, p.APIKey, apiBase)
 		prov.WithProviderType(p.ProviderType)
+		if enabled := store.ParsePromptCacheSettings(p.Settings); enabled != nil {
+			prov.WithPromptCache(*enabled)
+		}
 		h.providerReg.RegisterForTenant(p.TenantID, prov)
 	case store.ProviderOllamaCloud:
 		base := apiBase
@@ -462,6 +465,13 @@ func (h *ProvidersHandler) registerInMemory(p *store.LLMProviderData) providerRu
 		base, model := openAIProviderDefaults(p.ProviderType, apiBase)
 		prov := providers.NewOpenAIProvider(p.Name, p.APIKey, base, model)
 		prov.WithThinkingEnabled(store.ParseThinkingEnabled(p.Settings))
+		if enabled := store.ParsePromptCacheSettings(p.Settings); enabled != nil {
+			prov.WithPromptCache(*enabled)
+		} else if p.APIBase != "" {
+			// A user-supplied base is normally a gateway (9router, LiteLLM, ...).
+			// Those keep an automatic prefix cache and forward prompt_cache_key.
+			prov.WithPromptCache(true)
+		}
 		h.providerReg.RegisterForTenant(p.TenantID, prov)
 	}
 	return providerRuntimeRegistered

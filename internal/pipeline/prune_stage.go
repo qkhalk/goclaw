@@ -95,7 +95,10 @@ func (s *PruneStage) Execute(ctx context.Context, state *RunState) error {
 		cfg := s.deps.GetPruningConfig()
 		if cfg != nil && cfg.Mode == "cache-ttl" {
 			caps := s.deps.GetProviderCaps()
-			if caps.CacheControl {
+			// CacheControl = explicit cache_control blocks still live; PromptCache =
+			// an automatic prefix cache (gateway/OpenAI) that a prefix rewrite also
+			// invalidates. Both make message rewriting cache-destructive.
+			if caps.CacheControl || caps.PromptCache {
 				ttl := parseTTL(cfg.TTL)
 				touch := s.deps.GetCacheTouch(sessionKey)
 				if !touch.IsZero() && time.Since(touch) < ttl {

@@ -102,9 +102,9 @@ type pipelineCallbackSet struct {
 	// failed-run persist in runViaPipeline's error path. Shared so the error
 	// path never writes a second copy.
 	userMsgPersisted *bool
-	updateMetadata     func(ctx context.Context, sessionKey string, usage, lastUsage providers.Usage, msgCount int) error
-	bootstrapCleanup   func(ctx context.Context, state *pipeline.RunState) error
-	maybeSummarize     func(ctx context.Context, sessionKey string, midLoopCompacted bool)
+	updateMetadata   func(ctx context.Context, sessionKey string, usage, lastUsage providers.Usage, msgCount int) error
+	bootstrapCleanup func(ctx context.Context, state *pipeline.RunState) error
+	maybeSummarize   func(ctx context.Context, sessionKey string, midLoopCompacted bool)
 }
 
 func (l *Loop) makeResolveWorkspace(req *RunRequest) func(ctx context.Context, input *pipeline.RunInput) (*workspace.WorkspaceContext, error) {
@@ -1129,9 +1129,13 @@ func supportsPromptCacheParams(provider providers.Provider) bool {
 	switch provider.(type) {
 	case *providers.CodexProvider, *providers.ChatGPTOAuthRouter:
 		return true
-	default:
-		return false
 	}
+	// Any OpenAI-compatible endpoint that keeps an automatic prefix cache
+	// (a gateway such as 9router, or native OpenAI) accepts prompt_cache_key.
+	if aware, ok := provider.(providers.CapabilitiesAware); ok {
+		return aware.Capabilities().PromptCache
+	}
+	return false
 }
 
 func setDefaultPromptCacheOptions(opts map[string]any, tenantID, agentID uuid.UUID, providerName, sessionKey string) {

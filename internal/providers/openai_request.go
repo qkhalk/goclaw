@@ -181,6 +181,15 @@ func (p *OpenAIProvider) buildRequestBody(model string, req ChatRequest, stream 
 		msgs = append(msgs, msg)
 	}
 
+	// A cache-capable proxy keeps the byte prefix: send the stable half of the
+	// system prompt as its own message and leave the per-turn tail separate so
+	// only the tail changes between iterations. Native OpenAI excludes itself
+	// here because role mapping already turned system into a single developer
+	// message and its automatic cache covers the same prefix.
+	if p.promptCache && !isOpenAINativeEndpoint(p.apiBase) {
+		msgs = splitSystemPrefixAtCacheBoundary(msgs)
+	}
+
 	// Apply DashScope cache_control wrapping (verified live 2026-05-08).
 	// Uses 3-source detection from p.isDashScope() (URL + providerType + name)
 	// to handle reverse-proxied endpoints. No-op for non-DashScope endpoints
@@ -387,6 +396,44 @@ func buildToolNameIndex(msgs []Message) map[string]string {
 	return idx
 }
 
+// splitSystemPrefixAtCacheBoundary splits the first system message at the
+// cache boundary marker so the stable half becomes its own message and only the
+// dynamic tail changes per turn. Providers without the marker, or with only one
+// side populated, keep a single message (marker removed).
+func splitSystemPrefixAtCacheBoundary(msgs []map[string]any) []map[string]any {
+	for i, m := range msgs {
+		role, _ := m["role"].(string)
+		if role != "system" && role != "developer" {
+			continue
+		}
+		content, _ := m["content"].(string)
+		before, after, ok := strings.Cut(content, CacheBoundaryMarker)
+		if !ok {
+			return msgs
+		}
+		stable := strings.TrimSpace(before)
+		dynamic := strings.TrimSpace(after)
+		if stable == "" || dynamic == "" {
+			merged := stable
+			if merged != "" && dynamic != "" {
+				merged += "\n\n"
+			}
+			merged += dynamic
+			msgs[i] = map[string]any{"role": role, "content": merged}
+			return msgs
+		}
+		split := make([]map[string]any, 0, len(msgs)+1)
+		split = append(split, msgs[:i]...)
+		split = append(split,
+			map[string]any{"role": role, "content": stable},
+			map[string]any{"role": role, "content": dynamic},
+		)
+		split = append(split, msgs[i+1:]...)
+		return split
+	}
+	return msgs
+}
+
 // isGeminiRoute returns true when this OpenAI-compat request targets Gemini,
 // either via the native Google endpoint or a proxy (OpenRouter, LiteLLM) that
 // routes by model string. Narrower than the supportsThoughtSignature gate —
@@ -456,7 +503,11 @@ func buildToolsPayload(schemaProvider string, tools []ToolDefinition) []map[stri
 			if t.Function == nil {
 				continue
 			}
-			params := t.Function.Parameters
+			// Canonicalize unordered schema arrays (enum, required, anyOf) so the
+			// same toolset serializes to identical bytes on every process start;
+			// otherwise a Go map iteration or tool-order difference busts the
+			// provider's prefix cache. Ordering carries no meaning for these keys.
+			params := CanonicalizeSchemaArrays(t.Function.Parameters)
 			fn := map[string]any{
 				"name":        t.Function.Name,
 				"description": t.Function.Description,

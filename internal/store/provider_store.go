@@ -314,6 +314,23 @@ func ParseThinkingEnabled(settings json.RawMessage) *bool {
 	return s.ThinkingEnabled
 }
 
+// ParsePromptCacheSettings extracts the provider-level prompt-cache override
+// from settings JSONB. Nil means "use the provider default"; explicit false
+// disables prompt_cache_key injection and the cache-aware prune gate even when
+// the endpoint would otherwise be treated as cache-capable.
+func ParsePromptCacheSettings(settings json.RawMessage) *bool {
+	if len(settings) == 0 {
+		return nil
+	}
+	var s struct {
+		PromptCache *bool `json:"prompt_cache"`
+	}
+	if json.Unmarshal(settings, &s) != nil {
+		return nil
+	}
+	return s.PromptCache
+}
+
 // ParseChatGPTOAuthProviderSettings extracts provider-level Codex pool defaults from settings JSONB.
 func ParseChatGPTOAuthProviderSettings(settings json.RawMessage) *ChatGPTOAuthProviderSettings {
 	if len(settings) == 0 {

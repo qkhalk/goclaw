@@ -255,6 +255,16 @@ func TestSupportsPromptCacheParams(t *testing.T) {
 	if supportsPromptCacheParams(finalThinkingStreamProvider{}) {
 		t.Fatal("generic provider should not support prompt cache params")
 	}
+	// A gateway that keeps an automatic prefix cache (9router, LiteLLM) is
+	// cache-capable even though it is a plain OpenAI-compatible provider.
+	cached := providers.NewOpenAIProvider("9r", "key", "http://127.0.0.1:20128/v1", "").WithPromptCache(true)
+	if !supportsPromptCacheParams(cached) {
+		t.Fatal("PromptCache provider should support prompt cache params")
+	}
+	plain := providers.NewOpenAIProvider("plain", "key", "https://api.example.com/v1", "")
+	if supportsPromptCacheParams(plain) {
+		t.Fatal("provider without PromptCache should not support prompt cache params")
+	}
 }
 
 func TestResolveEffectiveContextWindow_UsesAgentConfigOnly(t *testing.T) {

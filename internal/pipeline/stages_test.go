@@ -3336,6 +3336,35 @@ func TestPruneStage_CacheTtlGate_NoCacheSupport_Prunes(t *testing.T) {
 	}
 }
 
+func TestPruneStage_CacheTtlGate_AutomaticPromptCache_SkipsWithinTTL(t *testing.T) {
+	t.Parallel()
+	// A gateway with an automatic prefix cache (PromptCache, no cache_control
+	// blocks) is just as cache-destructive to rewrite as an explicit one.
+	var pruneCalled int32
+	deps := &PipelineDeps{
+		Config:       PipelineConfig{ContextWindow: 10000, MaxTokens: 1000},
+		TokenCounter: &mockTokenCounter{countPerMessage: 100},
+		PruneMessages: func(msgs []providers.Message, _ int) ([]providers.Message, PruneStats) {
+			atomic.AddInt32(&pruneCalled, 1)
+			return msgs, PruneStats{}
+		},
+		GetProviderCaps:  func() providers.ProviderCapabilities { return providers.ProviderCapabilities{PromptCache: true} },
+		GetPruningConfig: func() *config.ContextPruningConfig { return &config.ContextPruningConfig{Mode: "cache-ttl", TTL: "5m"} },
+		GetCacheTouch:    func(string) time.Time { return time.Now().Add(-1 * time.Minute) },
+		MarkCacheTouched: func(string) {},
+	}
+	stage := NewPruneStage(deps, nil)
+	state := defaultState()
+	state.Messages.SetHistory(makePruneHistory(50))
+
+	if err := stage.Execute(context.Background(), state); err != nil {
+		t.Fatalf("Execute() error: %v", err)
+	}
+	if atomic.LoadInt32(&pruneCalled) != 0 {
+		t.Error("prune should be skipped while an automatic prefix cache is live and below hard budget")
+	}
+}
+
 func TestPruneStage_CacheTtlGate_MarkTouchedOnlyOnMutation(t *testing.T) {
 	t.Parallel()
 	// PruneMessages returns zero stats (no mutation) → MarkCacheTouched must NOT be called.

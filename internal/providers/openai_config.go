@@ -27,6 +27,7 @@ type OpenAIProvider struct {
 	tokenSource     TokenSource       // when set, Authorization comes from Token() instead of the static apiKey
 	ollamaNumCtx    *int              // optional Ollama options.num_ctx override (nil = use queried or default value)
 	thinkingEnabled *bool             // provider-level override for "think" on Ollama endpoints (nil = default off)
+	promptCache     bool              // upstream caches the byte prefix automatically (gateway/proxy endpoints)
 }
 
 func NewOpenAIProvider(name, apiKey, apiBase, defaultModel string) *OpenAIProvider {
@@ -166,6 +167,18 @@ func (p *OpenAIProvider) ThinkingEnabled() *bool {
 	return p.thinkingEnabled
 }
 
+// WithPromptCache declares that the upstream caches the request byte prefix
+// automatically and accepts prompt_cache_key (native OpenAI, or a gateway such
+// as 9router/LiteLLM that forwards it). Distinct from CacheControl, which means
+// the provider honours Anthropic-style cache_control blocks.
+func (p *OpenAIProvider) WithPromptCache(enabled bool) *OpenAIProvider {
+	p.promptCache = enabled
+	return p
+}
+
+// PromptCache reports whether prompt_cache_key may be sent to this endpoint.
+func (p *OpenAIProvider) PromptCache() bool { return p.promptCache }
+
 func (p *OpenAIProvider) Name() string         { return p.name }
 func (p *OpenAIProvider) DefaultModel() string { return p.defaultModel }
 
@@ -186,6 +199,7 @@ func (p *OpenAIProvider) Capabilities() ProviderCapabilities {
 		Thinking:         !p.isOllamaEndpoint(),
 		Vision:           true,
 		CacheControl:     false,
+		PromptCache:      p.promptCache,
 		MaxContextWindow: 128_000,
 		TokenizerID:      "o200k_base",
 	}

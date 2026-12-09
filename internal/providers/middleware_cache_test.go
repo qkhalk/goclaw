@@ -72,6 +72,23 @@ func TestCacheMiddleware(t *testing.T) {
 			expected: map[string]any{"model": "gpt-4"},
 		},
 		{
+			name: "proxy endpoint with PromptCache - key injected, retention dropped",
+			body: map[string]any{"model": "gpt-4"},
+			cfg: MiddlewareConfig{
+				Provider: "aimlapi",
+				APIBase:  "http://127.0.0.1:20128/v1",
+				Caps:     ProviderCapabilities{PromptCache: true},
+				Options: map[string]any{
+					OptPromptCacheKey:       "test-key",
+					OptPromptCacheRetention: "24h",
+				},
+			},
+			expected: map[string]any{
+				"model":            "gpt-4",
+				"prompt_cache_key": "test-key",
+			},
+		},
+		{
 			name: "azure endpoint - cache params ignored",
 			body: map[string]any{"model": "gpt-4"},
 			cfg: MiddlewareConfig{

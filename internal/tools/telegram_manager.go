@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,10 @@ func (t *TelegramManagerTool) Parameters() map[string]any {
 	for action := range telegramManagerActions {
 		actions = append(actions, action)
 	}
+	// Sorted so the tool schema is byte-identical between process starts;
+	// Go map order would otherwise change the prompt prefix on every restart
+	// and wipe the provider's prefix cache.
+	sort.Strings(actions)
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
