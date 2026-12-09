@@ -758,7 +758,7 @@ func (l *Loop) makeCallLLM(req *RunRequest, bridgeRS *runState, emitRun func(Age
 		}
 
 		resp, err = callProvider("initial", chatReq)
-		slog.Info("debug.llm.first_response",
+		firstRespAttrs := []any{
 			"has_error", err != nil,
 			"tool_calls_count", func() int {
 				if resp == nil {
@@ -766,7 +766,16 @@ func (l *Loop) makeCallLLM(req *RunRequest, bridgeRS *runState, emitRun func(Age
 				}
 				return len(resp.ToolCalls)
 			}(),
-			"tools_provided", len(chatReq.Tools))
+			"tools_provided", len(chatReq.Tools),
+		}
+		// Surface the actual provider error text at INFO: the retry loop only
+		// logs it at DEBUG (off by default), which made relay outages invisible
+		// in production logs.
+		if err != nil {
+			firstRespAttrs = append(firstRespAttrs,
+				"provider", provider.Name(), "model", model, "error", err.Error())
+		}
+		slog.Info("debug.llm.first_response", firstRespAttrs...)
 
 		if err == nil && teamWorkDirectiveNeedsRetry(req.TeamWorkDirective, state.Iteration, resp) {
 			retryReq := buildTeamWorkDirectiveRetryRequest(chatReq, req.TeamWorkDirective)
