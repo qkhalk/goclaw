@@ -2,6 +2,70 @@
 
 All notable changes to GoClaw are documented here. For full documentation, see [docs.goclaw.sh](https://docs.goclaw.sh).
 
+## v5.2.0
+
+A provider-layer release that also carries the fixes from the dev line. Gateway routes
+(9router, LiteLLM and anything else behind a custom base URL) now keep the upstream
+prompt cache instead of losing it at every restart, tool schemas serialize to the same
+bytes across process starts, and browser pairing plus tenant membership got the
+corrections that were queued behind them.
+
+### Added
+
+- **Automatic prompt cache on gateway routes** — a new `PromptCache` capability is kept
+  separate from `CacheControl` because the two cache mechanisms differ: `CacheControl`
+  means the provider honours Anthropic-style `cache_control` blocks, `PromptCache` means
+  the upstream keeps a byte-prefix cache on its own. It is enabled for an AIMLAPI
+  provider whose `api_base` was changed, for any OpenAI-compatible provider with a
+  user-supplied `api_base`, and explicitly with `settings.prompt_cache`; native OpenAI
+  keeps its existing behaviour.
+- **`prompt_cache` provider setting** — `{"prompt_cache": true|false}` in the provider
+  settings JSONB decides the capability for the branded endpoints, which stay opt-in.
+- **Per-session cache keys on those routes** — the agent loop now derives the same
+  `goclaw/<hash>` key from tenant, agent, provider and session for a `PromptCache`
+  provider, exactly as it already did for Codex. `prompt_cache_retention` stays
+  native-only because it selects an OpenAI retention tier that a proxy would only pass
+  on as an unknown field.
+
+### Changed
+
+- **System prompt is split for cache-capable proxies** — the first system message is cut
+  at `CacheBoundaryMarker` into a stable message and a per-turn tail, and the marker is
+  removed from the wire body. Only the tail changes between iterations, so the cached
+  prefix survives a tool loop. Native OpenAI and non-cache providers keep one message.
+- **Cache-TTL pruning understands both cache mechanisms** — the soft-prune gate now
+  treats a live automatic prefix cache as cache-destructive, not just a live
+  `cache_control` marker.
+
+### Fixed
+
+- **Tool schemas no longer drift between process starts** — `enum` arrays built from Go
+  maps changed order on every boot, which invalidated the provider's cached tool prefix.
+  Tool schemas are canonicalized (`enum` and `required` sorted, `anyOf`/`oneOf` order
+  preserved because it is author-defined) and the Telegram action enum is sorted at its
+  source.
+- **Browser pairing** keeps a stable sender, cleans up sibling rows and handles an
+  expired code with a usable message instead of a dead end.
+- **Tenant membership** — the owner membership is bootstrapped into the master tenant,
+  and cross-tenant admins can list every tenant from `tenants.mine` again.
+- **Skills dependency check** maps manifest pip names to import names and no longer
+  times out on a slow index.
+- **Provider errors** carry their upstream text in the `debug.llm.first_response` log
+  line, so a 400 is diagnosable without a packet capture.
+- **Compose** points the fork's images at the fork registry, so a stack brought up from
+  `docker-compose.yml` pulls an image that exists.
+
+### Internal
+
+- Tests cover the capability defaults, the middleware gate for a proxy base, the system
+  prompt split, schema canonicalization, the prune gate and the settings parser.
+- `go build ./...`, `go build -tags sqliteonly ./...` and `go vet ./...` are clean;
+  `internal/providers`, `internal/pipeline`, `internal/store` and `internal/tools` pass.
+- Surface parity: web UI N/A because `prompt_cache` is a provider-level setting with no
+  control in the provider dialog yet, and the target gateway route needs no setting at
+  all; the CLI/runtime surface needs no change because the flag is read from provider
+  settings and the capability is derived at registration.
+
 ## v5.1.0
 
 Absorbs upstream GoClaw `v3.15.0-beta.250` and keeps every fork feature. The

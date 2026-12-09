@@ -64,6 +64,7 @@ Releases are created manually via GitHub Actions (`release-fork.yaml`) — build
 
 | Tag | Type | Changes | Docker |
 |-----|------|---------|--------|
+| `v5.2.0` | stable | **Provider layer:** automatic prompt cache on gateway routes (9router, LiteLLM, any custom `api_base`) through a new `PromptCache` capability kept apart from `CacheControl`, per-session `prompt_cache_key`, and an opt-in `prompt_cache` provider setting; the system prompt is split at the cache boundary so only the per-turn tail changes, and the cache-TTL prune gate understands both mechanisms. Tool schemas are canonicalized (`enum`/`required` sorted), so the tool prefix is byte-stable across restarts. Also carries the dev-line fixes: stable browser pairing, tenant membership bootstrap and listing, skills pip-name mapping, provider error text in the debug log, and compose images on the fork registry. No schema change | `ghcr.io/qkhalk/goclaw:v5.2.0`, `:v5.2.0-full` |
 | `v5.1.0` | stable | **Upstream 3.15 sync:** merged GoClaw `v3.15.0-beta.250` and kept every fork feature. New: Mattermost channel, AnySearch skill, Serply search, Requesty + API Route providers, permanent channel pairing, team task cancel/retry, vault body search, packages update flow, adaptive thinking for Claude 4.7+/5 with the `max` level, per-chunk Ollama tool-call collection, GPT Image 2.5. **Schema:** the migration ledger is split into upstream and fork chains; `goclaw migrate up` converts an existing database once, after a mandatory backup, and a pre-5.1.0 binary must not run against it | `ghcr.io/qkhalk/goclaw:v5.1.0`, `:v5.1.0-full` |
 | `v4.5.0` | stable | **v4 line — creative tools + cloud drive:** video creation pipeline (storyboard job store with dual-DB migrations, standalone ffmpeg `videoworker` binary, `render_video` tool + HTTP API + WS events), video editor with canvas/timeline/TTS, scene transitions and per-scene transform/filter, client-side watermark remover; **Clouds redesign** — drive-style shell, file ops UI, cross-account transfer + sync pairs, starred/recents/preview/share links, OneDrive provider, shared accounts + per-scope bindings, zero-config embedded OAuth clients; **OAuth subscriptions** Claude Pro/Max + GitHub Copilot; **+13 API-key providers** (NVIDIA NIM, StepFun, Venice, Baseten, Chutes, HF Router, Moonshot, Together, Fireworks, Cerebras, Synthetic, Kilo Code, OpenCode Zen); Bitrix24 imbot v2 migration; web `ask_options`, per-run permission modes, 9router-style usage views | `ghcr.io/qkhalk/goclaw:v4.5.0`, `:v4.5.0-full` |
 | `v3.16.1` | stable | **Phase B — Resource leak & retry hardening:** scheduler session eviction, watchdog age-based eviction, timeline delta coalescing, retry admission hardening (`RetryDoFor`, fail-closed waiters). **Phase A:** security P0 fixes + slash command palette. Reliability layer; `/gc:` command system. **Parallel web search provider** | `ghcr.io/qkhalk/goclaw:v3.16.1`, `:v3.16.1-full` |
@@ -231,8 +232,8 @@ When `GOCLAW_*_API_KEY` environment variables are set, the gateway auto-onboards
 > **Docker image variants** (what `release-fork.yaml` publishes for each tag):
 > | Image | Description |
 > |-------|-------------|
-> | `ghcr.io/qkhalk/goclaw:v5.1.0` | Backend + embedded web UI + Python (**recommended**) |
-> | `ghcr.io/qkhalk/goclaw:v5.1.0-full` | All runtimes + skill dependencies pre-installed |
+> | `ghcr.io/qkhalk/goclaw:v5.2.0` | Backend + embedded web UI + Python (**recommended**) |
+> | `ghcr.io/qkhalk/goclaw:v5.2.0-full` | All runtimes + skill dependencies pre-installed |
 >
 > The fork publishes version tags only: no `latest` alias, no `-base` variant.
 > For an API-only image, build with `--build-arg ENABLE_EMBEDUI=false --build-arg ENABLE_PYTHON=false`.
