@@ -14,6 +14,13 @@ import type { TenantMembership } from "@/types/tenant";
 // In production, use relative "/ws" path.
 const WS_URL = import.meta.env.VITE_WS_URL || "/ws";
 
+/** Browser-paired sessions have no token to expire, so an auth failure is not theirs to log out. */
+function logoutUnlessPaired(): void {
+  const state = useAuthStore.getState();
+  if (state.senderID && !state.token) return;
+  state.logout();
+}
+
 export function WsProvider({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
   const userId = useAuthStore((s) => s.userId);
@@ -32,12 +39,8 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
         const store = useAuthStore.getState();
         const isConnected = state === "connected";
         if (isConnected && wsRef.current) {
-          store.setConnected(true, { version: wsRef.current.serverVersion });
-        } else {
-          store.setConnected(false);
-        }
-        if (isConnected && wsRef.current) {
           const client = wsRef.current;
+          store.setConnected(true, { version: client.serverVersion });
           store.setRole(client.role || "");
           store.setTenant(client.tenantId, client.tenantName, client.tenantSlug, client.isOwner);
           store.setConnectInfo({ isMasterScope: client.isMasterScope, edition: client.edition });
@@ -76,6 +79,8 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
             .catch(() => {
               // Non-critical: silently ignore if not supported
             });
+        } else {
+          store.setConnected(false);
         }
         if (state === "disconnected") {
           store.setRole("");
@@ -87,12 +92,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
         }
       },
     );
-    wsRef.current.onAuthFailure = () => {
-      // Don't logout if authenticated via browser pairing (no token)
-      const state = useAuthStore.getState();
-      if (state.senderID && !state.token) return;
-      state.logout();
-    };
+    wsRef.current.onAuthFailure = logoutUnlessPaired;
   }
   const ws = wsRef.current;
 
@@ -103,12 +103,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
       () => useAuthStore.getState().userId,
       () => useAuthStore.getState().senderID,
     );
-    client.onAuthFailure = () => {
-      // Don't logout if authenticated via browser pairing (no token)
-      const state = useAuthStore.getState();
-      if (state.senderID && !state.token) return;
-      state.logout();
-    };
+    client.onAuthFailure = logoutUnlessPaired;
     return client;
   }, []);
 

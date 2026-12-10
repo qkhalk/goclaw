@@ -123,7 +123,7 @@ export async function assertReachable(locator: Locator): Promise<void> {
  * The scroll lock Radix puts on `body` while a dialog is open is exempt, because
  * there the clipping is the point.
  */
-export async function findClippedAncestors(page: Page, locator: Locator): Promise<string[]> {
+export async function findClippedAncestors(locator: Locator): Promise<string[]> {
   return locator.evaluate(
     (node, tolerance) => {
       const describe = (el: Element): string => {
@@ -157,9 +157,9 @@ export async function findClippedAncestors(page: Page, locator: Locator): Promis
 }
 
 /** Fails when any ancestor clips the locator instead of letting the page scroll. */
-export async function assertNotClipped(page: Page, locator: Locator): Promise<void> {
+export async function assertNotClipped(locator: Locator): Promise<void> {
   await expect
-    .poll(() => findClippedAncestors(page, locator), {
+    .poll(() => findClippedAncestors(locator), {
       timeout: 5_000,
       message: "the page clips its content instead of scrolling to it",
     })

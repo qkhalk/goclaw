@@ -38,34 +38,23 @@ export function authEnv(): AuthEnv {
   const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
   const userId = process.env.E2E_USER_ID ?? "";
   const token = process.env.E2E_TOKEN ?? "";
-
   const tenantSlug = process.env.E2E_TENANT_SLUG ?? "";
+  const shared = { baseURL, userId, token, tenantSlug };
+  const offline = (reason: string): AuthEnv => ({ ...shared, enabled: false, reason });
 
   if (!userId || !token) {
-    return {
-      enabled: false,
-      baseURL,
-      userId,
-      token,
-      tenantSlug,
-      reason:
-        "Authenticated layout checks need E2E_USER_ID and E2E_TOKEN from a running local gateway. " +
+    return offline(
+      "Authenticated layout checks need E2E_USER_ID and E2E_TOKEN from a running local gateway. " +
         "See docs/web-viewport-testing.md.",
-    };
+    );
   }
   if (!isLoopback(baseURL)) {
-    return {
-      enabled: false,
-      baseURL,
-      userId,
-      token,
-      tenantSlug,
-      reason:
-        `Authenticated layout checks only run against a loopback gateway; E2E_BASE_URL is ${baseURL}. ` +
+    return offline(
+      `Authenticated layout checks only run against a loopback gateway; E2E_BASE_URL is ${baseURL}. ` +
         "See docs/web-viewport-testing.md.",
-    };
+    );
   }
-  return { enabled: true, baseURL, userId, token, tenantSlug, reason: "" };
+  return { ...shared, enabled: true, reason: "" };
 }
 
 /**

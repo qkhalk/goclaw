@@ -26,14 +26,14 @@ test.describe("setup wizard", () => {
   });
 
   test("page scrolls instead of clipping the footer", async ({ page }) => {
-    await assertNotClipped(page, page.getByTestId("setup-content"));
+    await assertNotClipped(page.getByTestId("setup-content"));
     await assertNoHorizontalOverflow(page);
   });
 
   test("skip footer is reachable", async ({ page }) => {
     const skip = page.getByRole("button", { name: /skip setup/i });
     await assertReachable(skip);
-    await assertNotClipped(page, skip);
+    await assertNotClipped(skip);
   });
 
   test("stepper fits the content width", async ({ page }) => {

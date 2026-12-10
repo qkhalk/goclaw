@@ -62,7 +62,7 @@ export function SetupStepper({ currentStep, completedSteps }: SetupStepperProps)
               {i < STEPS.length - 1 && (
                 <div
                   className={`mx-2 mb-0 h-0.5 w-6 min-[400px]:mx-3 min-[400px]:mb-9 min-[400px]:w-10 sm:w-16 ${
-                    completedSteps.includes(step.num) ? "bg-primary" : "bg-muted-foreground/20"
+                    isCompleted ? "bg-primary" : "bg-muted-foreground/20"
                   }`}
                 />
               )}

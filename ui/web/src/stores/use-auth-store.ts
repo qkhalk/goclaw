@@ -100,7 +100,7 @@ export const useAuthStore = create<AuthState>()(
           token: "", userId: "", senderID: "", connected: false, role: "", serverInfo: null,
           tenantId: "", tenantName: "", tenantSlug: "", isOwner: false,
           isMasterScope: false, edition: "standard",
-          availableTenants: [], tenantSelected: false,
+          availableTenants: [], tenantsLoaded: false, tenantSelected: false,
         });
       },
     }),

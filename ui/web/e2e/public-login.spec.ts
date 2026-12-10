@@ -44,7 +44,7 @@ test("login page does not scroll sideways", async ({ page }) => {
 test("connect button is reachable without a hidden scroll region", async ({ page }) => {
   const connect = page.locator('form button[type="submit"]');
   await assertReachable(connect);
-  await assertNotClipped(page, connect);
+  await assertNotClipped(connect);
 });
 
 test("both credential inputs stay inside the viewport", async ({ page }) => {
