@@ -41,6 +41,11 @@ prompt.md
 ui/web/node_modules/
 ui/web/dist/
 ui/web/.vite/
+# Playwright viewport suite artifacts
+ui/web/test-results/
+ui/web/playwright-report/
+ui/web/.playwright/
+.playwright-mcp/
 *.tsbuildinfo
 
 # UI Desktop (Wails + React)

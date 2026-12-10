@@ -263,16 +263,18 @@ Go conventions to follow:
 
 When implementing or modifying web UI components, follow these rules to ensure mobile compatibility:
 
-- **Viewport height:** Use `h-dvh` (dynamic viewport height), never `h-screen`. `h-screen` causes content to hide behind mobile browser chrome and virtual keyboards
+- **Viewport height:** Use `h-dvh` (dynamic viewport height), never `h-screen`. `h-screen` measures the pre-chrome viewport, so content hides behind mobile browser toolbars
+- **Standalone pages:** `/login`, `/setup` and anything outside `AppLayout` scroll at the document level: the root wrapper is `min-h-dvh` with `safe-top safe-bottom`, and the document does the scrolling. Never cap them with `max-h-dvh` plus an inner `overflow-y-auto` — that nests a scrollport inside a page that already scrolls and leaves a dead band at the bottom. `#root` must stay `min-height: 100dvh` without `overflow: hidden`; `AppLayout` opts back into a fixed viewport with its own `h-dvh overflow-hidden`
 - **Input font-size:** All `<input>`, `<textarea>`, `<select>` must use `text-base md:text-sm` (16px on mobile). Font-size < 16px triggers iOS Safari auto-zoom on focus
 - **Safe areas:** Root layout must use `viewport-fit=cover` meta tag. Apply `safe-top`, `safe-bottom`, `safe-left`, `safe-right` utility classes on edge-anchored elements (app shell, sidebar, toasts, chat input) for notched devices
 - **Touch targets:** Icon buttons must have ≥44px hit area on touch devices. CSS in `index.css` uses `@media (pointer: coarse)` with `::after` pseudo-elements to expand targets
 - **Tables:** Always wrap `<table>` in `<div className="overflow-x-auto">` and set `min-w-[600px]` on the table for horizontal scroll on narrow screens
 - **Grid layouts:** Use mobile-first responsive grids: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-N`. Never use fixed `grid-cols-N` without a mobile breakpoint
-- **Dialogs:** Full-screen on mobile with slide-up animation (`max-sm:inset-0`), centered with zoom on desktop (`sm:max-w-lg`). Handled in `ui/dialog.tsx`
-- **Virtual keyboard:** Chat input uses `useVirtualKeyboard()` hook + `var(--keyboard-height, 0px)` CSS var to stay above the keyboard
+- **Dialogs:** Full-screen on mobile with slide-up animation (`max-sm:inset-0`), centered with zoom on desktop (`sm:max-w-lg`). Handled in `ui/dialog.tsx`, whose base `DialogContent` carries `max-sm:max-h-none` so a call site's `max-h-[90dvh]` cannot re-cap the sheet. Use `dvh` for dialog heights, never `vh`: `vh` is the largest viewport, so a `90vh` dialog overflows a phone with visible browser chrome
+- **Virtual keyboard:** `dvh` follows browser chrome, not the keyboard — it does not make a layout keyboard-safe. `index.html` sets `interactive-widget=resizes-content` so the layout viewport shrinks on focus, and the chat input still uses `useVirtualKeyboard()` + `var(--keyboard-height, 0px)` to stay above it
 - **Scroll behavior:** Use `overscroll-contain` on scrollable areas to prevent background scroll. Auto-scroll: smooth for incoming messages, instant on user send
 - **Landscape:** Use `landscape-compact` class on top bars to reduce padding in phone landscape orientation (`max-height: 500px`)
+- **Viewport sweep:** A new or changed page must be checked with `cd ui/web && pnpm test:e2e:public` (no gateway) or `E2E_USER_ID=… E2E_TOKEN=… pnpm test:e2e` for authenticated routes. Add parameterless routes to `e2e/sweep.spec.ts`; see `docs/web-viewport-testing.md`
 - **Portal dropdowns in dialogs:** Custom dropdown components using `createPortal(content, document.body)` MUST add `pointer-events-auto` class to the dropdown element. Radix Dialog sets `pointer-events: none` on `document.body` — without this class, dropdowns are unclickable. Radix-native portals (Select, Popover) handle this automatically
 - **Timezone:** User timezone stored in Zustand (`useUiStore`). Charts use `formatBucketTz()` from `lib/format.ts` with native `Intl.DateTimeFormat` — no date-fns-tz dependency
 - **ErrorBoundary key:** `AppLayout` uses `<ErrorBoundary key={stableErrorBoundaryKey(pathname)}>` which strips dynamic segments (`/chat/session-A` → `/chat`). NEVER use `key={location.pathname}` on ErrorBoundary/Suspense wrapping `<Outlet>` — it causes full page remount on param changes. Pages with sub-navigation (chat sessions, detail pages) must share a stable key

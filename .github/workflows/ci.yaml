@@ -106,3 +106,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      # Viewport suite: only the gateway-free login spec runs here. The
+      # authenticated setup/sweep specs need a live gateway and skip themselves
+      # (see docs/web-viewport-testing.md), so CI never claims that coverage.
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Public viewport suite
+        run: pnpm test:e2e:public
