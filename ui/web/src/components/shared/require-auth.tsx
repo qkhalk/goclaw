@@ -9,6 +9,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const connected = useAuthStore((s) => s.connected);
   const tenantSelected = useAuthStore((s) => s.tenantSelected);
   const availableTenants = useAuthStore((s) => s.availableTenants);
+  const tenantsLoaded = useAuthStore((s) => s.tenantsLoaded);
   const isOwner = useAuthStore((s) => s.isOwner);
   const location = useLocation();
 
@@ -23,8 +24,10 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
     return <Navigate to={ROUTES.SELECT_TENANT} state={{ from: location }} replace />;
   }
 
-  // Connected, no tenants, not owner — blocked
-  if (connected && !tenantSelected && availableTenants.length === 0 && !isOwner) {
+  // Connected, no tenants, not owner — blocked. `tenantsLoaded` matters: a
+  // reconnect clears availableTenants before TENANTS_MINE answers, and without it
+  // every non-owner is bounced out of the page they were on.
+  if (connected && tenantsLoaded && !tenantSelected && availableTenants.length === 0 && !isOwner) {
     return <Navigate to={ROUTES.SELECT_TENANT} replace />;
   }
 

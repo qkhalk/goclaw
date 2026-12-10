@@ -12,10 +12,14 @@ export interface HorizontalOverflow {
 }
 
 /**
- * Containers whose `scrollWidth` exceeds their `clientWidth`: the document
- * root, the app shell's `main` scroller, and any element that renders its own
- * horizontal scrollbar. The last group is what turns "the page scrolls
- * sideways" into "this toolbar is 60px too wide".
+ * Containers that scroll sideways: the document root, the app shell's `main`,
+ * and any element that renders its own horizontal scrollbar.
+ *
+ * Only `overflow-x: auto|scroll` counts. `hidden`/`clip` boxes are clipping
+ * containers, not scrollers — `.sr-only` (1px wide, `overflow: hidden`) and
+ * `.truncate` (`text-overflow: ellipsis`) belong to that group and must not be
+ * reported as overflow. Clipping is asserted through `assertNotClipped`, which
+ * is the check that actually catches content a user cannot reach.
  */
 export async function findHorizontalOverflow(
   page: Page,
@@ -35,10 +39,13 @@ export async function findHorizontalOverflow(
           .join("");
         return `${el.tagName.toLowerCase()}${id}${classes}`;
       };
+      // The allowlist names the scroller itself, so match the element rather
+      // than its ancestors: a narrow toolbar nested inside a table wrapper is
+      // still a real defect.
       const isAllowed = (el: Element): boolean =>
         (allow as string[]).some((selector) => {
           try {
-            return el.closest(selector) !== null;
+            return el.matches(selector);
           } catch {
             return false;
           }
@@ -66,7 +73,7 @@ export async function findHorizontalOverflow(
       for (const el of Array.from(document.body.querySelectorAll<HTMLElement>("*"))) {
         if (el.scrollWidth === 0 && el.clientWidth === 0) continue;
         const { overflowX } = getComputedStyle(el);
-        if (overflowX === "visible") continue;
+        if (overflowX !== "auto" && overflowX !== "scroll") continue;
         push(el);
       }
 
@@ -76,7 +83,14 @@ export async function findHorizontalOverflow(
   );
 }
 
-/** Fails with the offending selectors and their measured widths. */
+/**
+ * Fails with the offending selectors and their measured widths.
+ *
+ * Note that `expect.poll` resolves on the first *passing* sample, so this
+ * asserts the state as soon as one measurement is clean — it is not a "stays
+ * clean for N seconds" check. Callers that measure a lazily rendered page must
+ * wait for their own readiness signal first.
+ */
 export async function assertNoHorizontalOverflow(
   page: Page,
   options: { allowlist?: string[]; timeout?: number } = {},
@@ -103,6 +117,11 @@ export async function assertReachable(locator: Locator): Promise<void> {
  * the original bug (`#root { height: 100%; overflow: hidden }` cutting the
  * standalone `/login` and `/setup` pages in half), so it needs its own check —
  * reachability alone passes on clipped pages.
+ *
+ * `document.documentElement` is included: re-adding `overflow: hidden` to `html`
+ * alone reintroduces the bug at the root, and stopping at `body` would miss it.
+ * The scroll lock Radix puts on `body` while a dialog is open is exempt, because
+ * there the clipping is the point.
  */
 export async function findClippedAncestors(page: Page, locator: Locator): Promise<string[]> {
   return locator.evaluate(
@@ -122,10 +141,11 @@ export async function findClippedAncestors(page: Page, locator: Locator): Promis
 
       const clipped: string[] = [];
       let current: Element | null = node;
-      while (current && current !== document.documentElement) {
+      while (current) {
         const { overflowY } = getComputedStyle(current);
         const hidesOverflow = overflowY === "hidden" || overflowY === "clip";
-        if (hidesOverflow && current.scrollHeight > current.clientHeight + tolerance) {
+        const scrollLocked = current === document.body && "scrollLocked" in document.body.dataset;
+        if (hidesOverflow && !scrollLocked && current.scrollHeight > current.clientHeight + tolerance) {
           clipped.push(describe(current));
         }
         current = current.parentElement;
@@ -146,14 +166,13 @@ export async function assertNotClipped(page: Page, locator: Locator): Promise<vo
     .toEqual([]);
 }
 
-/**
- * The standalone pages scroll at the document level and the app shell scrolls
- * inside `main`. A document taller than the viewport on the shell means a dead
- * band or a double scrollbar, so the two must stay mutually exclusive.
- */
-export async function documentScrollState(
-  page: Page,
-): Promise<{ scrollHeight: number; clientHeight: number; scrollsHorizontally: boolean }> {
+export interface DocumentScrollState {
+  scrollHeight: number;
+  clientHeight: number;
+  scrollsHorizontally: boolean;
+}
+
+export async function documentScrollState(page: Page): Promise<DocumentScrollState> {
   return page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement;
     return {
@@ -164,7 +183,10 @@ export async function documentScrollState(
   });
 }
 
-/** Asserts the page does not overflow the document vertically (no dead band). */
+/**
+ * The app shell must never grow the document: a shell taller than the viewport
+ * shows a second scrollbar next to `main`. Checked on authenticated routes.
+ */
 export async function assertNoDeadBand(page: Page, timeout = 5_000): Promise<void> {
   await expect
     .poll(async () => {
@@ -172,14 +194,4 @@ export async function assertNoDeadBand(page: Page, timeout = 5_000): Promise<voi
       return state.scrollHeight - state.clientHeight;
     }, { timeout, message: "document taller than the viewport" })
     .toBeLessThanOrEqual(PX_TOLERANCE);
-}
-
-/** Asserts the document can scroll far enough to reach its own bottom. */
-export async function assertDocumentScrollable(page: Page, timeout = 5_000): Promise<void> {
-  await expect
-    .poll(async () => {
-      const state = await documentScrollState(page);
-      return state.scrollHeight - state.clientHeight;
-    }, { timeout, message: "document cannot scroll" })
-    .toBeGreaterThan(PX_TOLERANCE);
 }

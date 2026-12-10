@@ -53,6 +53,26 @@ function LanguageSelector() {
   );
 }
 
+function ServerUnreachableBanner() {
+  const { t } = useTranslation("common");
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+    >
+      <WifiOff className="h-4 w-4 shrink-0" />
+      <span>{t("serverUnreachable")}</span>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-medium underline underline-offset-2 transition-colors hover:bg-destructive/10"
+      >
+        {t("retry")}
+      </button>
+    </div>
+  );
+}
+
 function TenantSwitcher() {
   const { t } = useTranslation("setup");
   const { currentTenantName, isMultiTenant } = useTenants();
@@ -84,7 +104,6 @@ function TenantSwitcher() {
 
 export function SetupPage() {
   const { t } = useTranslation("setup");
-  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const userId = useAuthStore((s) => s.userId);
   const connected = useAuthStore((s) => s.connected);
@@ -112,7 +131,12 @@ export function SetupPage() {
   // Never fall back to the loader once the wizard is initialized: a WS blip
   // must not unmount the form and discard in-progress API key / OAuth input.
   if (!initialized) {
-    return <SetupLayout><PageLoader /></SetupLayout>;
+    return (
+      <SetupLayout>
+        {!connected && <ServerUnreachableBanner />}
+        <PageLoader />
+      </SetupLayout>
+    );
   }
 
   const completedSteps: number[] = [];
@@ -139,22 +163,7 @@ export function SetupPage() {
 
   return (
     <SetupLayout>
-      {!connected && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          <WifiOff className="h-4 w-4 shrink-0" />
-          <span>{tCommon("serverUnreachable")}</span>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-medium underline underline-offset-2 transition-colors hover:bg-destructive/10"
-          >
-            {tCommon("retry")}
-          </button>
-        </div>
-      )}
+      {!connected && <ServerUnreachableBanner />}
 
       <SetupStepper currentStep={step} completedSteps={completedSteps} />
 

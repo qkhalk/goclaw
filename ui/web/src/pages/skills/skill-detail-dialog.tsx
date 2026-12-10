@@ -267,7 +267,7 @@ export function SkillDetailDialog({
 
   return (
     <Dialog open onOpenChange={() => onClose()}>
-      <DialogContent className="max-h-[85dvh] md:min-h-[60vh] overflow-hidden flex flex-col sm:max-w-2xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
+      <DialogContent className="max-h-[85dvh] md:min-h-[60dvh] overflow-hidden flex flex-col sm:max-w-2xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
         <DialogHeader>
           <div className="flex flex-col gap-2 pr-8 sm:flex-row sm:items-start sm:justify-between">
             <DialogTitle className="flex min-w-0 flex-wrap items-center gap-2">

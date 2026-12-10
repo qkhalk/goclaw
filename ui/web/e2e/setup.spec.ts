@@ -18,8 +18,10 @@ test.describe("setup wizard", () => {
   test.skip(!env.enabled, env.reason);
 
   test.beforeEach(async ({ page }) => {
-    await seedAuth(page, env.userId, env.token);
+    await seedAuth(page, env.userId, env.token, env.tenantSlug);
     await page.goto("/setup");
+    // /login also renders an h1, so the URL is the only proof the seed worked.
+    await expect(page).toHaveURL(/\/setup$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 

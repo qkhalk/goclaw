@@ -19,9 +19,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("harness covers every target viewport", async () => {
-  // Guards against a silently empty or truncated run: the acceptance criteria
-  // are defined by these four sizes, so they must exist as projects.
+test("harness is configured for every target viewport", async () => {
+  // Pins the project list to the acceptance sizes. This reads configuration, not
+  // execution, so it cannot detect a truncated run — `pnpm test:e2e:public`
+  // failing with "no tests found" does that.
   const viewports = (config.projects ?? [])
     .map((project) => project.use?.viewport)
     .filter((viewport): viewport is { width: number; height: number } => Boolean(viewport));
@@ -52,11 +53,14 @@ test("both credential inputs stay inside the viewport", async ({ page }) => {
 
   const viewportWidth = page.viewportSize()!.width;
   for (const input of await inputs.all()) {
-    await assertReachable(input);
+    // Measure before scrolling: assertReachable() scrolls the page, which would
+    // hide exactly the horizontal overflow this test is looking for.
     const box = await input.boundingBox();
     expect(box, "input has no layout box").not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth);
+
+    await assertReachable(input);
   }
 });
 
@@ -74,9 +78,9 @@ test("credential inputs use a 16px minimum font size on touch devices", async ({
   }
 });
 
-test("the document is not clipped horizontally", async ({ page }) => {
-  // A `height: 100%` + `overflow: hidden` regression leaves the login card
-  // unable to scroll on short viewports, hiding the Connect button entirely.
+test("the document does not scroll sideways", async ({ page }) => {
+  // Clipping is asserted by assertNotClipped on the Connect button; this only
+  // covers the document's own horizontal scrollbox.
   const state = await documentScrollState(page);
   expect(state.scrollsHorizontally).toBe(false);
 });

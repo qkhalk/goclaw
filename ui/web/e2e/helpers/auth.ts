@@ -15,6 +15,13 @@ export interface AuthEnv {
   baseURL: string;
   userId: string;
   token: string;
+  /**
+   * Tenant scope for the seeded session. Required for owner tokens: with no
+   * `goclaw:tenant_id` the app chooses a tenant itself and calls
+   * `window.location.reload()` (ws-provider), which destroys whichever layout
+   * measurement is in flight.
+   */
+  tenantSlug: string;
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -32,12 +39,15 @@ export function authEnv(): AuthEnv {
   const userId = process.env.E2E_USER_ID ?? "";
   const token = process.env.E2E_TOKEN ?? "";
 
+  const tenantSlug = process.env.E2E_TENANT_SLUG ?? "";
+
   if (!userId || !token) {
     return {
       enabled: false,
       baseURL,
       userId,
       token,
+      tenantSlug,
       reason:
         "Authenticated layout checks need E2E_USER_ID and E2E_TOKEN from a running local gateway. " +
         "See docs/web-viewport-testing.md.",
@@ -49,21 +59,22 @@ export function authEnv(): AuthEnv {
       baseURL,
       userId,
       token,
+      tenantSlug,
       reason:
         `Authenticated layout checks only run against a loopback gateway; E2E_BASE_URL is ${baseURL}. ` +
         "See docs/web-viewport-testing.md.",
     };
   }
-  return { enabled: true, baseURL, userId, token, reason: "" };
+  return { enabled: true, baseURL, userId, token, tenantSlug, reason: "" };
 }
 
 /**
  * Seeds the persisted Zustand slice `goclaw:auth` before the app boots, so
  * `RequireAuth` passes without driving the login form.
  */
-export async function seedAuth(page: Page, userId: string, token: string): Promise<void> {
+export async function seedAuth(page: Page, userId: string, token: string, tenantSlug = ""): Promise<void> {
   await page.addInitScript(
-    ([uid, tok]) => {
+    ([uid, tok, slug]) => {
       localStorage.setItem(
         "goclaw:auth",
         JSON.stringify({ state: { token: tok, userId: uid, senderID: "" }, version: 0 }),
@@ -73,7 +84,8 @@ export async function seedAuth(page: Page, userId: string, token: string): Promi
         "goclaw:ui",
         JSON.stringify({ state: { language: "en", theme: "light" }, version: 0 }),
       );
+      if (slug) localStorage.setItem("goclaw:tenant_id", slug);
     },
-    [userId, token] as const,
+    [userId, token, tenantSlug] as const,
   );
 }

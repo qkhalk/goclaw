@@ -80,7 +80,7 @@
     "gatewayOperatorAccess": "게이트웨이 operator 접근",
     "gatewayOperatorAccessDesc": "이 첫 번째 에이전트에 로컬 goclaw CLI에 대한 SecureCLI 접근 권한을 부여합니다(철회 가능).",
     "gatewayOperatorGranted": "게이트웨이 operator 접근이 부여됨",
-    "gatewayOperatorGrantedDesc": "에이전트가 로컬 goclaw CLI를 사용할 수 있습니다. Packages → CLI Credentials에서 확인하거나 철회하세요.",
+    "gatewayOperatorGrantedDesc": "에이전트가 로컬 goclaw CLI를 사용할 수 있습니다. 패키지 → CLI 자격증명에서 확인하거나 철회하세요.",
     "gatewayOperatorWarning": "게이트웨이 operator 접근 경고",
     "creating": "생성 중...",
     "create": "에이전트 생성",

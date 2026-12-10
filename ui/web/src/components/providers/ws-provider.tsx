@@ -46,6 +46,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
             .then((res) => {
               const tenants = res?.tenants ?? [];
               store.setAvailableTenants(tenants);
+              store.setTenantsLoaded(true);
 
               // Auto-select tenant if applicable
               const savedScope = localStorage.getItem(LOCAL_STORAGE_KEYS.TENANT_ID);
@@ -81,6 +82,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
           store.setTenant("", "", "", false);
           store.setConnectInfo({ isMasterScope: false, edition: "standard" });
           store.setAvailableTenants([]);
+          store.setTenantsLoaded(false);
           store.setTenantSelected(false);
         }
       },

@@ -24,6 +24,12 @@ const mobileTouch = {
   isMobile: true,
 };
 
+/**
+ * Smallest phone width the setup wizard must survive. Scoped to the standalone
+ * pages: the authenticated shell has more chrome than fits below ~350px.
+ */
+const tiny = { viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true };
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -42,7 +48,9 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev --port 5173 --strictPort",
     url: baseURL,
-    reuseExistingServer: true,
+    // Local runs reuse whatever is on 5173; CI always starts its own, so a stale
+    // server cannot silently stand in for the checkout under test.
+    reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
   projects: [
@@ -66,6 +74,11 @@ export default defineConfig({
     {
       name: "mobile-touch",
       use: mobileTouch,
+      testMatch: /(public-login|setup)\.spec\.ts/,
+    },
+    {
+      name: "tiny",
+      use: tiny,
       testMatch: /(public-login|setup)\.spec\.ts/,
     },
   ],

@@ -210,7 +210,7 @@ export function TeamWorkspaceDialog({ open, onOpenChange, teamId, scopes }: Team
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="h-[90vh] w-[95vw] overflow-hidden sm:max-w-6xl flex flex-col">
+      <DialogContent className="overflow-hidden sm:h-[90dvh] sm:w-[95vw] sm:max-w-6xl flex flex-col">
         <DialogHeader className="shrink-0">
           <div className="flex items-center justify-between">
             <DialogTitle>{t("workspace.title")}</DialogTitle>
