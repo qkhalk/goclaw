@@ -32,7 +32,7 @@ export function MessageListDialog({
 
   return (
     <Dialog open onOpenChange={() => onClose()}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-2xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 truncate">
             {t("dialog.title", { name: formatPendingGroupLabel(group) })}

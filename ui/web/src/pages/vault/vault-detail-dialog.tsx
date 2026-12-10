@@ -102,7 +102,7 @@ export function VaultDetailDialog({ doc, open, onOpenChange, onDeleted }: Props)
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => { if (!saving) { cancelEdit(); onOpenChange(v); } }}>
-        <DialogContent className="sm:max-w-4xl max-sm:inset-0 max-h-[90vh] flex flex-col overflow-hidden">
+        <DialogContent className="sm:max-w-4xl max-sm:inset-0 max-h-[90dvh] flex flex-col overflow-hidden">
           {/* Header: title + badges */}
           <DialogHeader>
             <div className="flex items-start justify-between gap-2 pr-6">

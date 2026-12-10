@@ -271,7 +271,7 @@ export function TaskDetailDialog({
 
   return (
     <Dialog open onOpenChange={() => onClose()}>
-      <DialogContent className="max-h-[85vh] w-[95vw] flex flex-col sm:max-w-4xl">
+      <DialogContent className="max-h-[85dvh] w-[95vw] flex flex-col sm:max-w-4xl">
         {/* ── Header: badges + subject as title ── */}
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">

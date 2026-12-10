@@ -135,7 +135,7 @@ export function ProviderFormDialog({ open, onOpenChange, onSubmit, existingProvi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col">
+      <DialogContent className="flex max-h-[85dvh] flex-col">
         <DialogHeader>
           <DialogTitle>{t("form.createTitle")}</DialogTitle>
           <DialogDescription>{isOAuth ? t("form.configureOauth") : t("form.configure")}</DialogDescription>

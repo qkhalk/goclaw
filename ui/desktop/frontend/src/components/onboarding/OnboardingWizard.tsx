@@ -56,70 +56,72 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const activeProvider = createdProvider ?? providers.find((p) => p.enabled) ?? providers[0] ?? null
 
   return (
-    <div className="h-dvh flex items-center justify-center bg-surface-primary px-4 py-8">
-      <div className="w-full max-w-2xl space-y-6">
-        {/* Language switcher */}
-        <div className="flex justify-center">
-          <div className="flex gap-1 rounded-lg border border-border p-0.5">
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang.value}
-                onClick={() => { setLocale(lang.value); i18n.changeLanguage(lang.value) }}
-                className={[
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
-                  locale === lang.value
-                    ? 'bg-accent text-white'
-                    : 'text-text-secondary hover:bg-surface-tertiary',
-                ].join(' ')}
-              >
-                {lang.label}
-              </button>
-            ))}
+    <div className="h-dvh overflow-y-auto overscroll-contain bg-surface-primary">
+      <div className="min-h-full flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-2xl space-y-6">
+          {/* Language switcher */}
+          <div className="flex justify-center">
+            <div className="flex flex-wrap justify-center gap-1 rounded-lg border border-border p-0.5">
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.value}
+                  onClick={() => { setLocale(lang.value); i18n.changeLanguage(lang.value) }}
+                  className={[
+                    'rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    locale === lang.value
+                      ? 'bg-accent text-white'
+                      : 'text-text-secondary hover:bg-surface-tertiary',
+                  ].join(' ')}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Header */}
+          <div className="text-center">
+            <img src="/goclaw-icon.svg" alt="GoClaw" className="mx-auto mb-4 h-16 w-16" />
+            <h1 className="text-4xl font-bold tracking-tight text-text-primary">{t('onboarding.welcome')}</h1>
+            <p className="mt-2 text-sm text-text-muted">
+              {t('onboarding.welcomeDesc')}
+            </p>
+          </div>
+
+          <SetupStepper currentStep={step} completedSteps={completedSteps} />
+
+          {step === 1 && (
+            <ProviderStep
+              existingProvider={activeProvider}
+              onComplete={(provider) => {
+                setCreatedProvider(provider)
+                setStep(2)
+              }}
+            />
+          )}
+
+          {step === 2 && activeProvider && (
+            <ModelVerifyStep
+              provider={activeProvider}
+              initialModel={selectedModel}
+              onBack={() => setStep(1)}
+              onComplete={(model) => {
+                setSelectedModel(model)
+                setStep(3)
+              }}
+            />
+          )}
+
+          {step === 3 && activeProvider && (
+            <AgentStep
+              provider={activeProvider}
+              model={selectedModel}
+              onBack={() => setStep(2)}
+              onComplete={onComplete}
+            />
+          )}
+
         </div>
-
-        {/* Header */}
-        <div className="text-center">
-          <img src="/goclaw-icon.svg" alt="GoClaw" className="mx-auto mb-4 h-16 w-16" />
-          <h1 className="text-4xl font-bold tracking-tight text-text-primary">{t('onboarding.welcome')}</h1>
-          <p className="mt-2 text-sm text-text-muted">
-            {t('onboarding.welcomeDesc')}
-          </p>
-        </div>
-
-        <SetupStepper currentStep={step} completedSteps={completedSteps} />
-
-        {step === 1 && (
-          <ProviderStep
-            existingProvider={activeProvider}
-            onComplete={(provider) => {
-              setCreatedProvider(provider)
-              setStep(2)
-            }}
-          />
-        )}
-
-        {step === 2 && activeProvider && (
-          <ModelVerifyStep
-            provider={activeProvider}
-            initialModel={selectedModel}
-            onBack={() => setStep(1)}
-            onComplete={(model) => {
-              setSelectedModel(model)
-              setStep(3)
-            }}
-          />
-        )}
-
-        {step === 3 && activeProvider && (
-          <AgentStep
-            provider={activeProvider}
-            model={selectedModel}
-            onBack={() => setStep(2)}
-            onComplete={onComplete}
-          />
-        )}
-
       </div>
     </div>
   )

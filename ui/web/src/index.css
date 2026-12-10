@@ -137,12 +137,15 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+  /* The document scrolls. Standalone routes (/login, /setup) rely on it, and
+     the app shell opts back into a fixed viewport with h-dvh overflow-hidden. */
   html,
-  body,
-  #root {
-    height: 100%;
-    overflow: hidden;
+  body {
+    min-height: 100%;
     overscroll-behavior: none;
+  }
+  #root {
+    min-height: 100dvh;
   }
   body {
     @apply bg-background text-foreground;

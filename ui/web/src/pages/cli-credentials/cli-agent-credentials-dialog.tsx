@@ -17,7 +17,7 @@ export function CLIAgentCredentialsDialog({ open, onOpenChange, binary }: Props)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Bot className="h-4 w-4" />{t("agentCredentials.title")}</DialogTitle>
           <DialogDescription>{t("agentCredentials.description", { name: binary.binary_name })}</DialogDescription>

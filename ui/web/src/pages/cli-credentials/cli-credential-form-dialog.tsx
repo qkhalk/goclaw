@@ -225,7 +225,7 @@ export function CliCredentialFormDialog({ open, onOpenChange, credential, preset
 
   return (
     <Dialog open={open} onOpenChange={(v) => !loading && onOpenChange(v)}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? t("form.editTitle") : t("form.createTitle")}</DialogTitle>
         </DialogHeader>

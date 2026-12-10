@@ -47,7 +47,7 @@ export function Topbar({ settingsOpen, onSettingsOpenChange }: TopbarProps) {
       <div className="flex items-center gap-2">
         <button
           onClick={handleSidebarToggle}
-          className="cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:size-auto sm:p-2"
           title={isMobile ? t("openMenu") : sidebarCollapsed ? t("expandSidebar") : t("collapseSidebar")}
         >
           {isMobile ? (
@@ -94,21 +94,23 @@ export function Topbar({ settingsOpen, onSettingsOpenChange }: TopbarProps) {
         {isAdmin && (
           <button
             onClick={() => setSettingsOpen(true)}
-            className="relative cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:size-auto sm:p-2"
             title={t("systemSettings")}
           >
-            <Settings2 className="h-4 w-4" />
-            <span
-              className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ${
-                embStatus?.configured ? "bg-emerald-500" : "bg-amber-500"
-              }`}
-            />
+            <span className="relative">
+              <Settings2 className="h-4 w-4" />
+              <span
+                className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ${
+                  embStatus?.configured ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+            </span>
           </button>
         )}
 
         <button
           onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="cursor-pointer rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:size-auto sm:p-2"
           title={t("toggleTheme")}
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

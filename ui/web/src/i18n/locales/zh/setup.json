@@ -36,6 +36,8 @@
     "apiBaseHint": "API 请求的端点 URL，根据Provider类型自动填充，仅在使用自定义代理时覆盖。",
     "creating": "创建中...",
     "create": "创建Provider",
+    "updating": "更新中...",
+    "update": "更新",
     "errors": {
       "apiKeyRequired": "API 密钥为必填项",
       "oauthProviderNotFound": "OAuth 认证成功，但未找到 Provider。请重试。",
@@ -82,6 +84,8 @@
     "gatewayOperatorWarning": "网关 operator 访问警告",
     "creating": "创建中...",
     "create": "创建Agent",
+    "updating": "更新中...",
+    "update": "更新",
     "summoningFailed": "召唤失败，请调整设置后重试。",
     "errors": {
       "noProvider": "没有可用的Provider",
@@ -118,5 +122,6 @@
   "skipSetup": "跳过设置，直接进入仪表盘",
   "skipSetupConfirm": "确定要跳过设置吗？您可以稍后在仪表盘中配置 provider 和 agent。",
   "switchTenant": "切换",
-  "allTenants": "所有租户"
+  "allTenants": "所有租户",
+  "language": "语言"
 }

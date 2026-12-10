@@ -44,7 +44,7 @@ export function MCPToolsDialog({ open, onOpenChange, server, onLoadTools }: MCPT
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Wrench className="h-4 w-4" />

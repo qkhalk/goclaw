@@ -117,7 +117,7 @@ export function HookFormDialog({ open, onOpenChange, onSubmit, initial }: HookFo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] flex flex-col max-sm:inset-0 max-sm:rounded-none sm:max-w-3xl lg:max-w-4xl">
+      <DialogContent className="max-h-[90dvh] flex flex-col max-sm:inset-0 max-sm:rounded-none sm:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{initial ? t("form.title_edit") : t("form.title_create")}</DialogTitle>
         </DialogHeader>

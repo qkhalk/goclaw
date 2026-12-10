@@ -134,7 +134,7 @@ export function SkillAgentGrantsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("grants.title", { name: skill.name })}</DialogTitle>
         </DialogHeader>

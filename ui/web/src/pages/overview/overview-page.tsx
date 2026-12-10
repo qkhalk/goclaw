@@ -154,7 +154,7 @@ export function OverviewPage() {
       />
 
       <Tabs defaultValue="overview">
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">{t("tabs.overview")}</TabsTrigger>
           <TabsTrigger value="usage">{t("tabs.usage")}</TabsTrigger>
         </TabsList>
@@ -251,7 +251,7 @@ export function OverviewPage() {
 
           {/* System Health + Connected Clients */}
           <div className="grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
+            <div className="min-w-0 lg:col-span-3">
               <SystemHealthCard
                 health={health}
                 liveUptime={liveUptime}
@@ -262,7 +262,7 @@ export function OverviewPage() {
                 runtimeEntries={runtimes?.runtimes}
               />
             </div>
-            <div className="lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <ConnectedClientsCard
                 clients={clientList}
                 currentId={health?.currentId}
@@ -272,10 +272,10 @@ export function OverviewPage() {
 
           {/* Surface topology (9router-style) + compact Recent Requests */}
           <div className="grid gap-4 lg:grid-cols-5">
-            <div className="lg:col-span-3">
+            <div className="min-w-0 lg:col-span-3">
               <RoutingGraphCard channelEntries={channelEntries} />
             </div>
-            <div className="lg:col-span-2">
+            <div className="min-w-0 lg:col-span-2">
               <RecentRequestsCard />
             </div>
           </div>

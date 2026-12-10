@@ -36,6 +36,8 @@
     "apiBaseHint": "The endpoint URL for API requests. Auto-filled based on provider type. Override only if using a custom proxy.",
     "creating": "Creating...",
     "create": "Create Provider",
+    "updating": "Updating...",
+    "update": "Update",
     "errors": {
       "apiKeyRequired": "API key is required",
       "oauthProviderNotFound": "OAuth authentication succeeded, but the provider could not be found. Please try again.",
@@ -82,6 +84,8 @@
     "gatewayOperatorWarning": "Gateway operator access warning",
     "creating": "Creating...",
     "create": "Create Agent",
+    "updating": "Updating...",
+    "update": "Update",
     "summoningFailed": "Summoning failed. Please adjust your settings and try again.",
     "errors": {
       "noProvider": "No provider available",
@@ -118,5 +122,6 @@
   "skipSetup": "Skip setup and go to dashboard",
   "skipSetupConfirm": "Are you sure you want to skip setup? You can always configure providers and agents later from the dashboard.",
   "switchTenant": "Switch",
-  "allTenants": "All Tenants"
+  "allTenants": "All Tenants",
+  "language": "Language"
 }

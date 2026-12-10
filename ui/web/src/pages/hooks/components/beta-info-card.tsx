@@ -101,7 +101,7 @@ function HooksExplainerModal({ open, onOpenChange }: { open: boolean; onOpenChan
   const { t } = useTranslation("hooks");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto max-sm:inset-0 max-sm:rounded-none sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto max-sm:inset-0 max-sm:rounded-none sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-base">{t("beta.modalTitle")}</DialogTitle>
         </DialogHeader>

@@ -19,11 +19,11 @@ export function LoginLayout({ children, subtitle }: LoginLayoutProps) {
       window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center bg-background px-4">
+    <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 py-8 safe-top safe-bottom">
       <button
         type="button"
         onClick={() => setTheme(isDark ? "light" : "dark")}
-        className="absolute top-4 right-4 cursor-pointer rounded-md border bg-card p-2 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 cursor-pointer rounded-md border bg-card p-2 text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
         title={t("toggleTheme")}
         aria-label={t("toggleTheme")}
       >

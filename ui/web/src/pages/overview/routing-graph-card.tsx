@@ -419,7 +419,7 @@ export function RoutingGraphCard({
   }, [nodes.length, fitOpts]);
 
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="text-base">{t("routing.title")}</CardTitle>
         <Badge variant="outline" className="text-muted-foreground">{t("routing.window")}</Badge>

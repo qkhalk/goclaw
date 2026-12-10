@@ -36,6 +36,8 @@
     "apiBaseHint": "URL endpoint cho các yêu cầu API. Tự động điền theo loại provider. Chỉ ghi đè nếu dùng proxy tùy chỉnh.",
     "creating": "Đang tạo...",
     "create": "Tạo provider",
+    "updating": "Đang cập nhật...",
+    "update": "Cập nhật",
     "errors": {
       "apiKeyRequired": "API key là bắt buộc",
       "oauthProviderNotFound": "Xác thực OAuth thành công nhưng không tìm thấy provider. Vui lòng thử lại.",
@@ -82,6 +84,8 @@
     "gatewayOperatorWarning": "Cảnh báo quyền gateway operator",
     "creating": "Đang tạo...",
     "create": "Tạo agent",
+    "updating": "Đang cập nhật...",
+    "update": "Cập nhật",
     "summoningFailed": "Triệu hồi thất bại. Vui lòng điều chỉnh cài đặt và thử lại.",
     "errors": {
       "noProvider": "Không có provider nào",
@@ -118,5 +122,6 @@
   "skipSetup": "Bỏ qua cài đặt và vào dashboard",
   "skipSetupConfirm": "Bạn có chắc muốn bỏ qua? Bạn luôn có thể cấu hình provider và agent sau từ dashboard.",
   "switchTenant": "Chuyển",
-  "allTenants": "Tất cả Tenant"
+  "allTenants": "Tất cả Tenant",
+  "language": "Ngôn ngữ"
 }

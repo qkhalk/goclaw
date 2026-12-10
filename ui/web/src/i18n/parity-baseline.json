@@ -701,13 +701,6 @@
       "detail.timeline.toolResult",
       "detail.timeline.trace"
     ],
-    "setup.json": [
-      "agent.gatewayOperatorAccess",
-      "agent.gatewayOperatorAccessDesc",
-      "agent.gatewayOperatorGranted",
-      "agent.gatewayOperatorGrantedDesc",
-      "agent.gatewayOperatorWarning"
-    ],
     "sidebar.json": [
       "nav.hooks",
       "nav.webhooks",

@@ -194,7 +194,7 @@ export function MediaGallery({ items }: MediaGalleryProps) {
 
       <Dialog open={!!preview} onOpenChange={(open) => { if (!open) setPreview(null); }}>
         {preview && (
-          <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogContent className="sm:max-w-4xl max-h-[85dvh] flex flex-col">
             <DialogHeader className="flex-row items-center gap-2 pr-10">
               <DialogTitle className="truncate text-base flex-1">{preview.name}</DialogTitle>
               <a

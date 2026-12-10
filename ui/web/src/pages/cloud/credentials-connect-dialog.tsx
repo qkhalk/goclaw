@@ -84,7 +84,7 @@ export function CredentialsConnectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] w-[95vw] flex-col sm:max-w-lg">
+      <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-5 w-5" />

@@ -228,7 +228,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ content, classN
 
       <Dialog open={!!filePreview} onOpenChange={(open) => { if (!open) setFilePreview(null); }}>
         {filePreview && (
-          <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogContent className="sm:max-w-4xl max-h-[85dvh] flex flex-col">
             <DialogHeader className="flex-row items-center gap-2 pr-10">
               <DialogTitle className="truncate text-base flex-1">{filePreview.name}</DialogTitle>
               <a

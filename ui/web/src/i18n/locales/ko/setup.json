@@ -36,6 +36,8 @@
     "apiBaseHint": "API 요청의 엔드포인트 URL입니다. 공급자 유형에 따라 자동 입력됩니다. 커스텀 프록시를 사용하는 경우에만 변경하세요.",
     "creating": "생성 중...",
     "create": "공급자 생성",
+    "updating": "업데이트 중...",
+    "update": "업데이트",
     "errors": {
       "apiKeyRequired": "API 키가 필요합니다",
       "oauthProviderNotFound": "OAuth 인증에 성공했지만 공급자를 찾을 수 없습니다. 다시 시도해 주세요.",
@@ -75,8 +77,15 @@
     "personalityHintBottom": "이 프롬프트를 커스터마이즈하여 에이전트의 성격과 전문성을 설정하세요.",
     "selfEvolve": "자기 진화",
     "selfEvolveDesc": "에이전트가 SOUL.md를 통해 시간이 지남에 따라 커뮤니케이션 스타일을 진화시킬 수 있도록 합니다",
+    "gatewayOperatorAccess": "게이트웨이 operator 접근",
+    "gatewayOperatorAccessDesc": "이 첫 번째 에이전트에 로컬 goclaw CLI에 대한 SecureCLI 접근 권한을 부여합니다(철회 가능).",
+    "gatewayOperatorGranted": "게이트웨이 operator 접근이 부여됨",
+    "gatewayOperatorGrantedDesc": "에이전트가 로컬 goclaw CLI를 사용할 수 있습니다. Packages → CLI Credentials에서 확인하거나 철회하세요.",
+    "gatewayOperatorWarning": "게이트웨이 operator 접근 경고",
     "creating": "생성 중...",
     "create": "에이전트 생성",
+    "updating": "업데이트 중...",
+    "update": "업데이트",
     "summoningFailed": "소환 실패. 설정을 조정하고 다시 시도하세요.",
     "errors": {
       "noProvider": "사용 가능한 공급자 없음",
@@ -113,5 +122,6 @@
   "skipSetup": "설정을 건너뛰고 대시보드로 이동",
   "skipSetupConfirm": "설정을 건너뛰시겠습니까? 대시보드에서 나중에 언제든지 공급자와 에이전트를 설정할 수 있습니다.",
   "switchTenant": "전환",
-  "allTenants": "모든 테넌트"
+  "allTenants": "모든 테넌트",
+  "language": "언어"
 }

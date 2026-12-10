@@ -106,7 +106,7 @@ function FileBlock({ name: rawName, mime, content }: { name: string; mime: strin
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[85dvh] flex flex-col">
           <DialogHeader className="flex-row items-center justify-between gap-2">
             <DialogTitle className="truncate text-base">{name}</DialogTitle>
             <button

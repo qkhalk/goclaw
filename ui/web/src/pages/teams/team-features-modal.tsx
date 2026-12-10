@@ -36,7 +36,7 @@ export function TeamFeaturesModal({ open, onOpenChange }: TeamFeaturesModalProps
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] w-[95vw] flex flex-col sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] w-[95vw] flex flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {t("settings.versionModal.title")}

@@ -28,7 +28,7 @@ export function CronRunLogDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[70vh] flex flex-col sm:max-w-2xl">
+      <DialogContent className="max-h-[70dvh] flex flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("runLog.title", { name: jobName })}</DialogTitle>
         </DialogHeader>

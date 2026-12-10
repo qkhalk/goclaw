@@ -9,8 +9,15 @@ import { StepModel } from "./step-model";
 import { StepAgent } from "./step-agent";
 import { StepChannel } from "./step-channel";
 import { SetupCompleteModal } from "./setup-complete-modal";
-import { Building2 } from "lucide-react";
-import { ROUTES, SUPPORTED_LANGUAGES, LANGUAGE_LABELS, LOCAL_STORAGE_KEYS } from "@/lib/constants";
+import { Building2, WifiOff } from "lucide-react";
+import { ROUTES, SUPPORTED_LANGUAGES, LANGUAGE_LABELS, LOCAL_STORAGE_KEYS, type Language } from "@/lib/constants";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { markSetupSkipped } from "@/lib/setup-skip";
 import { useChatGPTOAuthProviderStatuses } from "@/pages/providers/hooks/use-chatgpt-oauth-provider-statuses";
 import { useAuthStore } from "@/stores/use-auth-store";
@@ -28,24 +35,21 @@ function PageLoader() {
 }
 
 function LanguageSelector() {
+  const { t } = useTranslation("setup");
   const { language, setLanguage } = useUiStore();
   return (
-    <div className="flex items-center gap-1.5">
-      {SUPPORTED_LANGUAGES.map((lang) => (
-        <button
-          key={lang}
-          type="button"
-          onClick={() => setLanguage(lang)}
-          className={`text-xs px-2 py-1 rounded transition-colors ${
-            language === lang
-              ? "text-foreground font-medium bg-muted"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {LANGUAGE_LABELS[lang]}
-        </button>
-      ))}
-    </div>
+    <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
+      <SelectTrigger size="sm" className="w-auto" aria-label={t("language")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {SUPPORTED_LANGUAGES.map((lang) => (
+          <SelectItem key={lang} value={lang}>
+            {LANGUAGE_LABELS[lang]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -80,8 +84,10 @@ function TenantSwitcher() {
 
 export function SetupPage() {
   const { t } = useTranslation("setup");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const userId = useAuthStore((s) => s.userId);
+  const connected = useAuthStore((s) => s.connected);
   const { currentTenantId, currentTenantSlug } = useTenants();
   const { currentStep, loading, providers, agents } = useBootstrapStatus();
   const { statuses: oauthStatuses } = useChatGPTOAuthProviderStatuses(providers);
@@ -103,7 +109,9 @@ export function SetupPage() {
     setInitialized(true);
   }, [currentStep, loading, initialized, navigate]);
 
-  if (loading || !initialized) {
+  // Never fall back to the loader once the wizard is initialized: a WS blip
+  // must not unmount the form and discard in-progress API key / OAuth input.
+  if (!initialized) {
     return <SetupLayout><PageLoader /></SetupLayout>;
   }
 
@@ -131,6 +139,23 @@ export function SetupPage() {
 
   return (
     <SetupLayout>
+      {!connected && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          <WifiOff className="h-4 w-4 shrink-0" />
+          <span>{tCommon("serverUnreachable")}</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-medium underline underline-offset-2 transition-colors hover:bg-destructive/10"
+          >
+            {tCommon("retry")}
+          </button>
+        </div>
+      )}
+
       <SetupStepper currentStep={step} completedSteps={completedSteps} />
 
       {step === 1 && (
@@ -192,7 +217,7 @@ export function SetupPage() {
           >
             {t("skipSetup")}
           </button>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <TenantSwitcher />
             <LanguageSelector />
           </div>

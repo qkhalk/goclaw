@@ -145,7 +145,7 @@ export function MCPGrantsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] flex flex-col sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] flex flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("grants.title", { name: server.display_name || server.name })}</DialogTitle>
         </DialogHeader>

@@ -102,7 +102,7 @@ export function AgentsPage() {
         title={t("title")}
         description={t("description")}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => navigate("/import-export?tab=agents")} className="gap-1">
               <ArrowLeftRight className="h-4 w-4" /> {t("transfer.title")}
             </Button>
